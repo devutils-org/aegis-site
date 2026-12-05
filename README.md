@@ -1,6 +1,6 @@
 # Aegis Scheduler (site)
 
-Static site about Aegis, an experimental Linux CPU scheduler (sched_ext, eBPF, Rust), and its measurements. Exported from the Claude artifact "Aegis Scheduler" (version `1796463096-5fa6`).
+Static site about Aegis, an experimental Linux CPU scheduler (sched_ext, eBPF, Rust), and its measurements. Exported from the Claude artifact "Aegis Scheduler" (version `1796463659-ae0d`).
 
 Changes from the artifact:
 - React 18.3.1, react-dom 18.3.1 and htm 3.1.1 are served from `site/vendor/` instead of public CDNs (npm tarballs, integrity checked);
