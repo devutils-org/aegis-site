@@ -32,8 +32,13 @@ for body in bodies + dynamic:
     h = "'sha256-%s'" % base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
     if h not in hashes:
         hashes.append(h)
-policy = ("default-src 'none'; script-src 'self' " + " ".join(hashes) +
-          "; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self';"
+# Audience measurement, as on devutils-org.com: du-tags.js and the consent banner (script and style)
+# come from devutils-org.com; GTM and GA4 are contacted only as Consent Mode allows.
+TAGS = "https://devutils-org.com https://www.googletagmanager.com"
+GA = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com"
+policy = ("default-src 'none'; script-src 'self' " + TAGS + " " + " ".join(hashes) +
+          "; style-src 'self' 'unsafe-inline' https://devutils-org.com; img-src 'self' data: " + GA +
+          "; font-src 'self'; connect-src 'self' " + GA + ";"
           " base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 (root / "deploy/csp.conf").write_text('set $csp "%s";\n' % policy)
 print(f"{len(bodies)} inline scripts and {len(dynamic)} chart scripts hashed ({len(hashes)} distinct)")
