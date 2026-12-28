@@ -437,6 +437,14 @@ footer>*{max-width:80ch}
 .glo:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
 .gltip{pointer-events:none;line-height:1.45;font:400 .84rem/1.45 var(--body);letter-spacing:0}
 p.bench{border-left:3px solid var(--accent);padding:2px 0 2px 14px;margin:10px 0 16px}
+/* chart direction badge (2026-12-28): which way is better, at a glance */
+.panel .sub.sd{display:flex;flex-direction:column;align-items:flex-start;gap:5px;margin-top:6px}
+.dir{flex:none;display:inline-flex;align-items:center;gap:5px;font:600 .66rem/1 var(--mono);letter-spacing:.02em;padding:4px 7px 4px 6px;border-radius:999px;white-space:nowrap;color:var(--fg);border:1px solid var(--line-2);background:var(--accent-soft)}
+.dir.dir-lo{background:transparent;border-style:dashed}
+.dir .di{width:20px;height:10px;fill:currentColor;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.dir .di rect{stroke:none;opacity:.55}
+.dir .di path{fill:none}
+.hb .vl.best{font-weight:700}
 </style>
 <div id="shell"></div>
 <div id="app"></div>
@@ -3952,7 +3960,8 @@ options:
         svg += '<text class="vl" x="' + (r.g >= 1 ? Math.max(xv, x1) + 5 : Math.min(xv, x1) - 5) + '" y="' + (y + bh * 0.8) + '"' + (r.g >= 1 ? "" : ' text-anchor="end"') + ">" + lbl(r.q) + "</text></g>";
       });
       svg += '<line class="ref" x1="' + x1 + '" x2="' + x1 + '" y1="' + (T - 6) + '" y2="' + (H - 18) + '"/></svg>';
-      el.className = "ratio-chart panel"; el.innerHTML = "<h3>" + D.title + '</h3><div class="sub">' + D.sub + "</div>" + svg;
+      var frl = /mieux/.test(D.sub) || (document.documentElement.lang || "").slice(0, 2) === "fr", rdl = frl ? "à droite = Aegis mieux" : "right = Aegis better";
+      el.className = "ratio-chart panel dir-hi"; el.innerHTML = '<h3>' + D.title + '</h3><div class="sub sd"><span class="dir dir-hi" title="' + rdl + '"><svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="3" width="13" height="6" rx="2"/><path d="M16 6h5m-2.5-3 3 3-3 3"/></svg><span>' + rdl + '</span></span><span>' + D.sub + "</span></div>" + svg;
       el.addEventListener("mousemove", function (e) { var h = e.target.closest && e.target.closest("[data-t]"); if (h && tipEl) { tipEl.textContent = h.getAttribute("data-t"); tipEl.hidden = false; tipEl.style.left = Math.min(e.clientX + 12, innerWidth - 300) + "px"; tipEl.style.top = (e.clientY + 12) + "px"; } else if (tipEl) tipEl.hidden = true; });
       el.addEventListener("mouseleave", function () { if (tipEl) tipEl.hidden = true; });
     });
@@ -4142,9 +4151,18 @@ function hbar(o){
  /* 2026-11-23 redesign: thin bars, rounded data end anchored on the baseline, labels in text ink,
     whole-row hit target, staggered grow-in (CSS .bar, --i) */
  /* best first: direction from o.better, else the subtitle ("shorter/longer = better"), else time/energy units are lower-is-better */
- {const t=(o.sub||"").toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
-  if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};}
- const W=300,L=76,R=50,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
+ /* 2026-12-28: the direction is shown at a glance: a badge with an icon in the card header
+    (bar shrinking to the left = shorter wins, bar growing to the right = longer wins),
+    the phrase is taken out of the subtitle, and the best bar carries a star */
+ const t0=(o.sub||""),t=t0.toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
+ if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};
+ const FRL=/mieux|plus (court|long|haut|bas)/.test(t)||(document.documentElement.lang||"").slice(0,2)==="fr";
+ const bestV=d?(d>0?Math.max(...o.rows.map(r=>r[1])):Math.min(...o.rows.map(r=>r[1]))):null;
+ const sub=d?t0.replace(/\\s*[,;·]?\\s*(shorter|longer|higher|lower|plus court|plus long|plus haut|plus bas)\\s*=\\s*(better|mieux)/gi,"").replace(/^[\\s,;·]+|[\\s,;·]+$/g,""):t0;
+ const dl=d>0?(FRL?"plus long = mieux":"longer = better"):(FRL?"plus court = mieux":"shorter = better");
+ const ic=d>0?'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="3" width="13" height="6" rx="2"/><path d="M16 6h5m-2.5-3 3 3-3 3"/></svg>':'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="10" y="3" width="13" height="6" rx="2"/><path d="M8 6H3m2.5-3-3 3 3 3"/></svg>';
+ const badge=d?\`<span class="dir dir-\${d>0?"hi":"lo"}" title="\${dl}\${FRL?" · la meilleure barre est en haut, marquée ★":" · the best bar is on top, marked ★"}">\${ic}<span>\${dl}</span></span>\`:"";
+ const W=300,L=76,R=58,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
  const vs=o.rows.map(r=>r[1]).concat(o.ref?[o.ref[0]]:[]);
  let lo,hi,x;
  if(o.log){lo=Math.pow(10,Math.floor(Math.log10(Math.min(...vs))));hi=Math.pow(10,Math.ceil(Math.log10(Math.max(...vs))));x=v=>L+(W-L-R)*(Math.log10(v)-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo));}
@@ -4157,10 +4175,11 @@ function hbar(o){
   s+=\`<g class="row k-\${r[2]}" style="--i:\${i}" data-t="\${tt}"><rect class="hit" x="0" y="\${y-g/2}" width="\${W}" height="\${bh+g}" data-t="\${tt}"/>\`;
   s+=\`<text class="lb" x="\${L-8}" y="\${y+bh*0.78}" text-anchor="end">\${r[0]}</text>\`;
   s+=\`<path class="bar" d="M\${x0} \${y}h\${w-rr}a\${rr} \${rr} 0 0 1 \${rr} \${rr}v\${bh-2*rr}a\${rr} \${rr} 0 0 1 -\${rr} \${rr}h-\${w-rr}z" fill="\${C[r[2]]}" data-t="\${tt}"/>\`;
-  s+=\`<text class="vl" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}</text></g>\`});
+  const isB=d&&r[1]===bestV;
+  s+=\`<text class="vl\${isB?" best":""}" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}\${isB?" ★":""}</text></g>\`});
  if(o.ref){const xx=x(o.ref[0]);s+=\`<line class="ref" x1="\${xx}" x2="\${xx}" y1="\${T-6}" y2="\${H-18}"/><text class="reft" x="\${xx}" y="\${T-9}" text-anchor="middle">\${o.ref[1]}</text>\`}
  s+="</svg>";
- return \`<div class="panel"><h3>\${o.title}</h3><div class="sub">\${o.sub||""}</div>\${s}</div>\`;
+ return \`<div class="panel\${d?" dir-"+(d>0?"hi":"lo"):""}"><h3>\${o.title}</h3><div class="sub\${d?" sd":""}">\${badge}\${d&&sub?"<span>"+sub+"</span>":sub}</div>\${s}</div>\`;
 }
 function grid(id,list){const el=document.getElementById(id);if(!el)return;el.innerHTML=list.map(hbar).join("");hover(el)}
 
@@ -4214,9 +4233,18 @@ function hbar(o){
  /* 2026-11-23 redesign: thin bars, rounded data end anchored on the baseline, labels in text ink,
     whole-row hit target, staggered grow-in (CSS .bar, --i) */
  /* best first: direction from o.better, else the subtitle ("shorter/longer = better"), else time/energy units are lower-is-better */
- {const t=(o.sub||"").toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
-  if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};}
- const W=300,L=76,R=50,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
+ /* 2026-12-28: the direction is shown at a glance: a badge with an icon in the card header
+    (bar shrinking to the left = shorter wins, bar growing to the right = longer wins),
+    the phrase is taken out of the subtitle, and the best bar carries a star */
+ const t0=(o.sub||""),t=t0.toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
+ if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};
+ const FRL=/mieux|plus (court|long|haut|bas)/.test(t)||(document.documentElement.lang||"").slice(0,2)==="fr";
+ const bestV=d?(d>0?Math.max(...o.rows.map(r=>r[1])):Math.min(...o.rows.map(r=>r[1]))):null;
+ const sub=d?t0.replace(/\\s*[,;·]?\\s*(shorter|longer|higher|lower|plus court|plus long|plus haut|plus bas)\\s*=\\s*(better|mieux)/gi,"").replace(/^[\\s,;·]+|[\\s,;·]+$/g,""):t0;
+ const dl=d>0?(FRL?"plus long = mieux":"longer = better"):(FRL?"plus court = mieux":"shorter = better");
+ const ic=d>0?'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="3" width="13" height="6" rx="2"/><path d="M16 6h5m-2.5-3 3 3-3 3"/></svg>':'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="10" y="3" width="13" height="6" rx="2"/><path d="M8 6H3m2.5-3-3 3 3 3"/></svg>';
+ const badge=d?\`<span class="dir dir-\${d>0?"hi":"lo"}" title="\${dl}\${FRL?" · la meilleure barre est en haut, marquée ★":" · the best bar is on top, marked ★"}">\${ic}<span>\${dl}</span></span>\`:"";
+ const W=300,L=76,R=58,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
  const vs=o.rows.map(r=>r[1]).concat(o.ref?[o.ref[0]]:[]);
  let lo,hi,x;
  if(o.log){lo=Math.pow(10,Math.floor(Math.log10(Math.min(...vs))));hi=Math.pow(10,Math.ceil(Math.log10(Math.max(...vs))));x=v=>L+(W-L-R)*(Math.log10(v)-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo));}
@@ -4229,10 +4257,11 @@ function hbar(o){
   s+=\`<g class="row k-\${r[2]}" style="--i:\${i}" data-t="\${tt}"><rect class="hit" x="0" y="\${y-g/2}" width="\${W}" height="\${bh+g}" data-t="\${tt}"/>\`;
   s+=\`<text class="lb" x="\${L-8}" y="\${y+bh*0.78}" text-anchor="end">\${r[0]}</text>\`;
   s+=\`<path class="bar" d="M\${x0} \${y}h\${w-rr}a\${rr} \${rr} 0 0 1 \${rr} \${rr}v\${bh-2*rr}a\${rr} \${rr} 0 0 1 -\${rr} \${rr}h-\${w-rr}z" fill="\${C[r[2]]}" data-t="\${tt}"/>\`;
-  s+=\`<text class="vl" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}</text></g>\`});
+  const isB=d&&r[1]===bestV;
+  s+=\`<text class="vl\${isB?" best":""}" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}\${isB?" ★":""}</text></g>\`});
  if(o.ref){const xx=x(o.ref[0]);s+=\`<line class="ref" x1="\${xx}" x2="\${xx}" y1="\${T-6}" y2="\${H-18}"/><text class="reft" x="\${xx}" y="\${T-9}" text-anchor="middle">\${o.ref[1]}</text>\`}
  s+="</svg>";
- return \`<div class="panel"><h3>\${o.title}</h3><div class="sub">\${o.sub||""}</div>\${s}</div>\`;
+ return \`<div class="panel\${d?" dir-"+(d>0?"hi":"lo"):""}"><h3>\${o.title}</h3><div class="sub\${d?" sd":""}">\${badge}\${d&&sub?"<span>"+sub+"</span>":sub}</div>\${s}</div>\`;
 }
 function grid(id,list){const el=document.getElementById(id);if(!el)return;el.innerHTML=list.map(hbar).join("");hover(el)}
 const S=["EEVDF","Aegis","lavd","bpfland","cosmos","flash","p2dq","rusty","rustland"],K=["e","a","o","o","o","o","o","o","o"];
@@ -4582,9 +4611,18 @@ function hbar(o){
  /* 2026-11-23 redesign: thin bars, rounded data end anchored on the baseline, labels in text ink,
     whole-row hit target, staggered grow-in (CSS .bar, --i) */
  /* best first: direction from o.better, else the subtitle ("shorter/longer = better"), else time/energy units are lower-is-better */
- {const t=(o.sub||"").toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
-  if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};}
- const W=300,L=76,R=50,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
+ /* 2026-12-28: the direction is shown at a glance: a badge with an icon in the card header
+    (bar shrinking to the left = shorter wins, bar growing to the right = longer wins),
+    the phrase is taken out of the subtitle, and the best bar carries a star */
+ const t0=(o.sub||""),t=t0.toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
+ if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};
+ const FRL=/mieux|plus (court|long|haut|bas)/.test(t)||(document.documentElement.lang||"").slice(0,2)==="fr";
+ const bestV=d?(d>0?Math.max(...o.rows.map(r=>r[1])):Math.min(...o.rows.map(r=>r[1]))):null;
+ const sub=d?t0.replace(/\\s*[,;·]?\\s*(shorter|longer|higher|lower|plus court|plus long|plus haut|plus bas)\\s*=\\s*(better|mieux)/gi,"").replace(/^[\\s,;·]+|[\\s,;·]+$/g,""):t0;
+ const dl=d>0?(FRL?"plus long = mieux":"longer = better"):(FRL?"plus court = mieux":"shorter = better");
+ const ic=d>0?'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="3" width="13" height="6" rx="2"/><path d="M16 6h5m-2.5-3 3 3-3 3"/></svg>':'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="10" y="3" width="13" height="6" rx="2"/><path d="M8 6H3m2.5-3-3 3 3 3"/></svg>';
+ const badge=d?\`<span class="dir dir-\${d>0?"hi":"lo"}" title="\${dl}\${FRL?" · la meilleure barre est en haut, marquée ★":" · the best bar is on top, marked ★"}">\${ic}<span>\${dl}</span></span>\`:"";
+ const W=300,L=76,R=58,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
  const vs=o.rows.map(r=>r[1]).concat(o.ref?[o.ref[0]]:[]);
  let lo,hi,x;
  if(o.log){lo=Math.pow(10,Math.floor(Math.log10(Math.min(...vs))));hi=Math.pow(10,Math.ceil(Math.log10(Math.max(...vs))));x=v=>L+(W-L-R)*(Math.log10(v)-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo));}
@@ -4597,10 +4635,11 @@ function hbar(o){
   s+=\`<g class="row k-\${r[2]}" style="--i:\${i}" data-t="\${tt}"><rect class="hit" x="0" y="\${y-g/2}" width="\${W}" height="\${bh+g}" data-t="\${tt}"/>\`;
   s+=\`<text class="lb" x="\${L-8}" y="\${y+bh*0.78}" text-anchor="end">\${r[0]}</text>\`;
   s+=\`<path class="bar" d="M\${x0} \${y}h\${w-rr}a\${rr} \${rr} 0 0 1 \${rr} \${rr}v\${bh-2*rr}a\${rr} \${rr} 0 0 1 -\${rr} \${rr}h-\${w-rr}z" fill="\${C[r[2]]}" data-t="\${tt}"/>\`;
-  s+=\`<text class="vl" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}</text></g>\`});
+  const isB=d&&r[1]===bestV;
+  s+=\`<text class="vl\${isB?" best":""}" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}\${isB?" ★":""}</text></g>\`});
  if(o.ref){const xx=x(o.ref[0]);s+=\`<line class="ref" x1="\${xx}" x2="\${xx}" y1="\${T-6}" y2="\${H-18}"/><text class="reft" x="\${xx}" y="\${T-9}" text-anchor="middle">\${o.ref[1]}</text>\`}
  s+="</svg>";
- return \`<div class="panel"><h3>\${o.title}</h3><div class="sub">\${o.sub||""}</div>\${s}</div>\`;
+ return \`<div class="panel\${d?" dir-"+(d>0?"hi":"lo"):""}"><h3>\${o.title}</h3><div class="sub\${d?" sd":""}">\${badge}\${d&&sub?"<span>"+sub+"</span>":sub}</div>\${s}</div>\`;
 }
 function grid(id,list){const el=document.getElementById(id);if(!el)return;el.innerHTML=list.map(hbar).join("");hover(el)}
 
@@ -4654,9 +4693,18 @@ function hbar(o){
  /* 2026-11-23 redesign: thin bars, rounded data end anchored on the baseline, labels in text ink,
     whole-row hit target, staggered grow-in (CSS .bar, --i) */
  /* best first: direction from o.better, else the subtitle ("shorter/longer = better"), else time/energy units are lower-is-better */
- {const t=(o.sub||"").toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
-  if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};}
- const W=300,L=76,R=50,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
+ /* 2026-12-28: the direction is shown at a glance: a badge with an icon in the card header
+    (bar shrinking to the left = shorter wins, bar growing to the right = longer wins),
+    the phrase is taken out of the subtitle, and the best bar carries a star */
+ const t0=(o.sub||""),t=t0.toLowerCase();let d=o.better==="high"?1:o.better==="low"?-1:/longer|plus long|higher|plus haut/.test(t)?1:/shorter|plus court|lower|plus bas/.test(t)?-1:/^(µs|ms|s|w|µj)$/i.test(o.unit||"")?-1:0;
+ if(d&&o.sort!==false)o={...o,rows:[...o.rows].sort((a,b)=>d*(b[1]-a[1]))};
+ const FRL=/mieux|plus (court|long|haut|bas)/.test(t)||(document.documentElement.lang||"").slice(0,2)==="fr";
+ const bestV=d?(d>0?Math.max(...o.rows.map(r=>r[1])):Math.min(...o.rows.map(r=>r[1]))):null;
+ const sub=d?t0.replace(/\\s*[,;·]?\\s*(shorter|longer|higher|lower|plus court|plus long|plus haut|plus bas)\\s*=\\s*(better|mieux)/gi,"").replace(/^[\\s,;·]+|[\\s,;·]+$/g,""):t0;
+ const dl=d>0?(FRL?"plus long = mieux":"longer = better"):(FRL?"plus court = mieux":"shorter = better");
+ const ic=d>0?'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="3" width="13" height="6" rx="2"/><path d="M16 6h5m-2.5-3 3 3-3 3"/></svg>':'<svg class="di" viewBox="0 0 24 12" aria-hidden="true"><rect x="10" y="3" width="13" height="6" rx="2"/><path d="M8 6H3m2.5-3-3 3 3 3"/></svg>';
+ const badge=d?\`<span class="dir dir-\${d>0?"hi":"lo"}" title="\${dl}\${FRL?" · la meilleure barre est en haut, marquée ★":" · the best bar is on top, marked ★"}">\${ic}<span>\${dl}</span></span>\`:"";
+ const W=300,L=76,R=58,bh=12,g=10,n=o.rows.length,T=o.ref?20:8,H=T+n*(bh+g)+20;
  const vs=o.rows.map(r=>r[1]).concat(o.ref?[o.ref[0]]:[]);
  let lo,hi,x;
  if(o.log){lo=Math.pow(10,Math.floor(Math.log10(Math.min(...vs))));hi=Math.pow(10,Math.ceil(Math.log10(Math.max(...vs))));x=v=>L+(W-L-R)*(Math.log10(v)-Math.log10(lo))/(Math.log10(hi)-Math.log10(lo));}
@@ -4669,10 +4717,11 @@ function hbar(o){
   s+=\`<g class="row k-\${r[2]}" style="--i:\${i}" data-t="\${tt}"><rect class="hit" x="0" y="\${y-g/2}" width="\${W}" height="\${bh+g}" data-t="\${tt}"/>\`;
   s+=\`<text class="lb" x="\${L-8}" y="\${y+bh*0.78}" text-anchor="end">\${r[0]}</text>\`;
   s+=\`<path class="bar" d="M\${x0} \${y}h\${w-rr}a\${rr} \${rr} 0 0 1 \${rr} \${rr}v\${bh-2*rr}a\${rr} \${rr} 0 0 1 -\${rr} \${rr}h-\${w-rr}z" fill="\${C[r[2]]}" data-t="\${tt}"/>\`;
-  s+=\`<text class="vl" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}</text></g>\`});
+  const isB=d&&r[1]===bestV;
+  s+=\`<text class="vl\${isB?" best":""}" x="\${x1+5}" y="\${y+bh*0.78}">\${fr(r[1])}\${isB?" ★":""}</text></g>\`});
  if(o.ref){const xx=x(o.ref[0]);s+=\`<line class="ref" x1="\${xx}" x2="\${xx}" y1="\${T-6}" y2="\${H-18}"/><text class="reft" x="\${xx}" y="\${T-9}" text-anchor="middle">\${o.ref[1]}</text>\`}
  s+="</svg>";
- return \`<div class="panel"><h3>\${o.title}</h3><div class="sub">\${o.sub||""}</div>\${s}</div>\`;
+ return \`<div class="panel\${d?" dir-"+(d>0?"hi":"lo"):""}"><h3>\${o.title}</h3><div class="sub\${d?" sd":""}">\${badge}\${d&&sub?"<span>"+sub+"</span>":sub}</div>\${s}</div>\`;
 }
 function grid(id,list){const el=document.getElementById(id);if(!el)return;el.innerHTML=list.map(hbar).join("");hover(el)}
 const S=["EEVDF","Aegis","lavd","bpfland","cosmos","flash","p2dq","rusty","rustland"],K=["e","a","o","o","o","o","o","o","o"];
