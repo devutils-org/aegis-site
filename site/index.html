@@ -432,6 +432,10 @@ footer>*{max-width:80ch}
 /* About view */
 #v-apropos section{max-width:68ch}
 #v-apropos blockquote{margin:14px 0;padding:12px 18px;border-left:3px solid var(--accent);background:var(--accent-soft);border-radius:0 var(--radius) var(--radius) 0;font-style:italic;color:var(--fg)}
+
+.glo{text-decoration:underline dotted;text-decoration-color:var(--muted);text-decoration-thickness:1px;text-underline-offset:3px;cursor:help}
+.glo:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.gltip{pointer-events:none;line-height:1.45;font:400 .84rem/1.45 var(--body);letter-spacing:0}
 </style>
 <div id="shell"></div>
 <div id="app"></div>
@@ -623,7 +627,7 @@ footer>*{max-width:80ch}
 <p><b>Remeasured on November 20</b> on the current default (20261120T221820Z-phase32-energy, 3 rounds): idle 20.9 W under EEVDF, 20.5 W under Aegis; 8 interactive threads 33.7 against 33.9 W, with the wakeup p99 halved (19.8 → 10.4 µs); light rpc 1,181 against 1,247 µJ per request (+5.6%). The table above keeps the November 18 attribution campaign.</p>
 <details class="more"><summary>Why: wakeup placement, packing, and Phase 33</summary><p>Where did the overhead come from? Not from the 250 µs timer, long suspected: it fires only twice per measurement. It came from wakeup placement: a task went back to its previous CPU if that CPU was idle, so onto scattered cores that had to be woken from sleep by an interrupt. Packing all wakeups brought light rpc almost to EEVDF's level, but set back the R9 rpc chain by 4.5% (R8/R9 were left out of the promotion campaign, fixed the same day). The default therefore no longer packs sync wakeups: it keeps the gain on interactive wakeups (p99 halved), but loses most of the energy gain on light rpc, whose wakeups are synchronous. When idle, there is no longer a measurable gap (EEVDF varies from 22 to 30 W from one round to the next). Driving frequency per class (<code>--cpuperf</code>, <code>schedutil</code> governor) remains to be measured: during the first campaign, the frequency was fixed at 4.2 GHz in the BIOS, so no policy could act (20261118T081329Z-phase32-energy, inconclusive). Sources: 20261117T223154Z and 20261118T063912Z-phase32-energy, promotion 20261118T065157Z-phase06 and 070726Z-phase09.</p>
 <p><b>Phase 33, moving sync wakeups closer to the waker</b> (option <code>--sync-affine</code>, like EEVDF's <code>wake_affine</code>): at low load, light rpc drops to 1,001 µJ per request (current Aegis 1,104, EEVDF 970) and gains 3.5% throughput. Applied to all workloads, the rule crammed client/server pairs into a single CCX (R8 −19%, R9 −16%); even when limited to times when fewer than a quarter of the CPUs are busy, the promotion campaign shows small, reproducible losses under load (compile +1.8%, R9 −0.75%, worst probe latency on the desktop ×2). <b>Not promoted</b>, it remains an option for a lightly loaded machine serving small requests. Sources: 20261118T101937Z-phase32-energy, 20261118T104557Z-phase06, 110225Z-phase09, docs/phase-33.md.</p></details></section>
-<header class="chapter" id="ch-kernel"><div class="eyebrow">KERN-01 to 05 · real machine · December 25–26, 2026</div><h2 class="ch-title">Aegis in the kernel</h2><p class="lede">The same policy written as a patch to Linux's own scheduler (EEVDF), without sched_ext, packaged as the linux-aegis kernel and measured on the real machine against the stock kernel and BORE.</p></header>
+<header class="chapter" id="ch-kernel"><div class="eyebrow">Kernel patch · real machine · December 25–26, 2026</div><h2 class="ch-title">Aegis in the kernel</h2><p class="lede">The same policy written as a patch to Linux's own scheduler (EEVDF), without sched_ext, packaged as the linux-aegis kernel and measured on the real machine against the stock kernel and BORE.</p></header>
 <section id="s-kernel-bm3"><h2>On the real machine: stock EEVDF, Aegis and BORE (December 25–26)</h2>
 <p>The same suite on the same machine, one kernel per boot: 7.3.7 stock, 7.3.7 with the Aegis patch (<code>linux-aegis</code>: aegis3 on December 25, then aegis5, the current candidate, on December 26) and 7.3.7 with BORE 7.0.0, all built from the same configuration. Ryzen 9 3900X, governor <code>powersave</code>, 5 rounds of every campaign. Every gap named below lies outside the round ranges. aegis4 (December 25, evening) is in the <a href="#news-26">Journal</a>.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF (stock kernel)</span><span><span class="sw" style="background:var(--s3)"></span>linux-aegis aegis3</span><span><span class="sw" style="background:var(--s2)"></span>linux-aegis aegis5</span><span><span class="sw" style="background:var(--s0)"></span>BORE 7.0.0</span></div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-bottom:14px" id="c-kern-bm3"></div>
@@ -695,7 +699,7 @@ footer>*{max-width:80ch}
 <div class="legend"><span><span class="sw" style="background:var(--s3)"></span>CFS, Debian 12</span><span><span class="sw" style="background:var(--s1)"></span>EEVDF, Debian 13</span><span><span class="sw" style="background:var(--s2)"></span>Aegis, Arch (different kernel)</span></div>
 <div class="grid" id="c-tbcfs"></div>
 <p>On this measure, <b>EEVDF regressed compared with CFS</b>: its interactive p99 latency is 15 times longer. Aegis roughly gets back to the CFS level (267 µs versus 247). On the probe amid ping-pong pairs, the real CFS stays ahead (5.4 µs versus about 30 µs for Aegis). Source: vm/results/20261118T133905Z-tb-native.</p></section>
-<section><h2>Audio and rendering under load (Phase 16)</h2>
+<section><h2>Audio and rendering under load (November 15)</h2>
 <p>Synthetic workload: 2 audio threads (a 5.3 ms period, 1 ms of work) and a 60 fps renderer (6 ms per frame), with 48 CPU-bound tasks in the background. Roles are assigned by a rules file (audio, render, background tasks), option <code>--roles</code>. Quick screening, 2 paired rounds.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s2)"></span>Aegis</span></div><div class="grid" id="c-media"></div><div class="tablewrap"><table><thead><tr><th>Measure</th><th>EEVDF</th><th>Aegis</th><th>Aegis + roles</th><th>Best</th></tr></thead><tbody>
 <tr><td>Frame interval, p99</td><td class="n">38.6 ms</td><td class="n">48.9 ms</td><td class="n">21.9 ms</td><td class="w">Aegis + roles</td></tr>
@@ -706,7 +710,7 @@ footer>*{max-width:80ch}
 </details></section>
 <section id="s-res-earlier"><details class="earlier"><summary>Earlier measurements: Phase 28, Aegis in the kernel in a VM (November), the first linux-aegis builds</summary>
 <p class="fine">Kept for the record. These measure older versions: Phase 28 is how the client/server gap was found and narrowed in November; the virtual-machine runs and the first linux-aegis builds (aegis2, aegis3) were replaced by the real-machine suite above (aegis5, December 26).</p>
-<section id="s-p28"><h2>Phase 28: closing the gaps</h2><p class="lede">Finding out why EEVDF kept the advantage, fixing it, and checking on a level playing field by writing the same policy in the kernel.</p>
+<section id="s-p28"><h2>Closing the gaps with EEVDF (November 15–16)</h2><p class="lede">Finding out why EEVDF kept the advantage, fixing it, and checking on a level playing field by writing the same policy in the kernel.</p>
 <p>As of November 15, EEVDF kept the advantage on client/server throughput (−8 to −9%), the rpc chain (−6%), hackbench (+11%) and energy at low load (+23%). Method: first attribute the gap (<code>perf</code> profile of the whole machine, cost of each eBPF program, thinnest possible sched_ext scheduler), and only then write code.</p>
 <h3 style="margin:4px 0 0;font:600 1rem var(--display)">The cause of the client/server gap</h3>
 <p>Aegis's eBPF cost does not explain the gap: a nearly empty sched_ext scheduler gets the same throughput. The profile shows something else: under sched_ext, the core that wakes a client does all the activation work for that client itself, instead of handing it to the target core through an interrupt as under EEVDF. The kernel forbids this for sched_ext unless the scheduler sets the <code>SCX_OPS_ALLOW_QUEUED_WAKEUP</code> flag. Cost: +2.6 µs per request on the servers, which run at 100%. Aegis now sets this flag by default (ADR 0020).</p>
@@ -838,7 +842,7 @@ footer>*{max-width:80ch}
 </div>
 <div class="view" id="v-jeu" data-nav="Gaming" hidden>
 
-<header class="vhead"><div class="eyebrow">Game · GAMING-01 to 04</div><h1>A game while the machine computes</h1><p class="lede">A game needs two things: deliver its frames on time (rendering) and advance its simulation (the main thread, which wakes dozens of worker threads every turn). Aegis was first the worst of the three schedulers measured, then the best at rendering, and since November 20 also at simulation under load.</p></header>
+<header class="vhead"><div class="eyebrow">Game · 0 A.D., Cyberpunk 2077, Steam Deck</div><h1>A game while the machine computes</h1><p class="lede">A game needs two things: deliver its frames on time (rendering) and advance its simulation (the main thread, which wakes dozens of worker threads every turn). Aegis was first the worst of the three schedulers measured, then the best at rendering, and since November 20 also at simulation under load.</p></header>
 <div class="kpis">
 <a class="kpi" href="#jeu"><span class="kv">×2</span><span class="kl">frames at the worst moment (1% low FPS), 48 CPU-bound tasks</span><span class="ks">0 A.D.: EEVDF 30 → Aegis 61</span></a>
 <a class="kpi" href="#jeu"><span class="kv">−25%</span><span class="kl">simulation time under 48 CPU-bound tasks</span><span class="ks">2000-turn replay: 24.5 → 18.3 s (EEVDF 17.3 s)</span></a>
@@ -858,7 +862,7 @@ footer>*{max-width:80ch}
 <li><b>Unlike the Steam Deck</b>, default Aegis does not lose here: with 24 threads, Cyberpunk's render pipeline stays in the latency classes. <code>--gpu-fg-gfx</code> is the configuration that wins on both machines; it matched all 69 game threads, and the desktop too.</li>
 </ul>
 <details class="src"><summary>Method and sources</summary><p class="fine">Campaign 20261121T155620Z-cp2077, 3 rounds, medians; two alone runs (one EEVDF, one Aegis) sat at a flat 53–56 FPS for 40 s, a plateau shared by both schedulers, most likely GPU-side. NVIDIA 620.73.04 needed a shader workaround to start the game. docs/gaming-cp2077.md.</p></details></section>
-<section><h2>0 A.D.: frames under load (GAMING-03)</h2>
+<section><h2>0 A.D.: frames under load</h2>
 <p>The pyrogenesis engine (0 A.D. 0.28), 4 AIs, OpenGL rendering on the RTX 2080 Ti inside a headless gamescope. <b>Rendering</b>: a live game, frames timestamped inside the game. Aegis delivers twice EEVDF's frames at the worst moment under 48 tasks, and is ahead of <code>scx_lavd</code> everywhere.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s2)"></span>Aegis</span><span><span class="sw" style="background:var(--s0)"></span>scx_lavd</span></div><div class="grid" id="c-g-ad"></div><details><summary>Show values as a table</summary><div class="tablewrap"><table><thead><tr><th>Render: 1% low FPS / late frames</th><th>EEVDF</th><th>Aegis</th><th>scx_lavd</th></tr></thead><tbody>
 <tr><td>G1 alone</td><td class="n">72 / 4.7%</td><td class="n">74 / 3.9%</td><td class="n">73 / 4.3%</td></tr>
@@ -867,7 +871,7 @@ footer>*{max-width:80ch}
 <tr><td>G6 + 48 CPU-bound tasks</td><td class="n">30 / 24.4%</td><td class="n w">60 / 6.8%</td><td class="n">32 / 28.9%</td></tr>
 </tbody></table></div></details>
 <details class="src"><summary>Method and sources</summary><p class="fine">3 rounds, medians, 20261119T183935Z-gaming03; average FPS under load: Aegis 148–150, EEVDF 123–137, lavd 111–135.</p></details><p class="note">Rechecked on the current default on November 23 (20261123T073030Z-gaming03, 3 rounds, Aegis only): 1% low FPS 62 / 49 / 60 at G3 / G4 / G6, the same as in this table.</p></section>
-<section><h2>0 A.D.: the simulation under load (GAMING-04, ADR 0032)</h2>
+<section><h2>0 A.D.: the simulation under load</h2>
 <p><b>Simulation</b>: the replay of a recorded game, run as fast as possible (2000 turns, deterministic). This was Aegis's weak point: 20 to 30% slower than EEVDF under load, because the game's main thread, classified CPU-bound, waited behind other tasks' 20 ms slices. The fix: when a task that wakes many threads of its own process lags behind a running CPU-bound task, it preempts it (as EEVDF does), and the preempted task goes back to the ordinary queue.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s0)"></span>Aegis before ADR 0032</span><span><span class="sw" style="background:var(--s2)"></span>Aegis (ADR 0032)</span></div><div class="grid" id="c-g-rp"></div><details><summary>Show values as a table</summary><div class="tablewrap"><table data-pick="col"><thead><tr><th>2000-turn replay (s)</th><th data-s="1">EEVDF</th><th data-s="alt">Aegis before</th><th data-s="1">Aegis (ADR 0032)</th></tr></thead><tbody>
 <tr><td>G3 + 24 CPU-bound tasks</td><td class="n">11.6</td><td class="n">13.8</td><td class="n w">9.6</td></tr>
@@ -959,7 +963,7 @@ footer>*{max-width:80ch}
 <details class="src"><summary>Method and sources</summary><p class="fine">Emergency path during the switch-all runs: sched_ext watchdog and <code>/proc/sysrq-trigger</code> (the Deck has no SysRq key). Source: 20261120T235352Z-phase06; setup and caveats: docs/steam-deck.md.</p></details></section>
 <section id="s-jeu-earlier"><details class="earlier"><summary>Earlier measurements and analyses: the synthetic game, the Steam Deck in partial mode, why the game lost FPS</summary>
 <p class="fine">Kept for the record: the synthetic game that showed the first gap (fixed by ADR 0030), the Steam Deck in partial mode, and the in-game power study that led to the render-thread fix above.</p>
-<section><h2>Step 1: a synthetic game (GAMING-01/02)</h2>
+<section><h2>A synthetic game (November 19)</h2>
 <p>A synthetic game loop (main thread, render, input) at 144 frames/s, beside 24 CPU-bound tasks (G3), a kernel compile (G4) or 48 tasks (G6). Aegis was the worst: its main thread, neither interactive nor pure computation ("mixed"), could never preempt. Allowing it when it is light (<code>--preempt-mixed</code>, ADR 0030) reverses the ranking.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s0)"></span>Aegis before ADR 0030</span><span><span class="sw" style="background:var(--s2)"></span>Aegis (ADR 0030)</span><span><span class="sw" style="background:var(--s3)"></span>scx_lavd</span></div><div class="grid" id="c-g-syn"></div><details><summary>Show values as a table</summary><div class="tablewrap"><table data-pick="col"><thead><tr><th>Scenario</th><th data-s="1">EEVDF</th><th data-s="alt">Aegis before</th><th data-s="1">Aegis (ADR 0030)</th><th data-s="1">scx_lavd</th></tr></thead><tbody>
 <tr><td>G3: 1% low FPS / late frames</td><td class="n">74.5 / 9.1%</td><td class="n l">57.4 / 16.9%</td><td class="n w">83.2 / 0.37%</td><td class="n">75.8 / 2.4%</td></tr>
@@ -1015,7 +1019,7 @@ footer>*{max-width:80ch}
 </div>
 <div class="view" id="v-serveur" data-nav="Server & AI" hidden>
 
-<header class="vhead"><div class="eyebrow">Server · SERVER-00 to 07</div><h1>Serving requests under contention</h1><p class="lede">A service (API → workers → database) shares the machine with computation. The questions: how many requests are served within their deadline, is a light tenant protected from a heavy one, and what does Aegis cost when there is no contention?</p></header>
+<header class="vhead"><div class="eyebrow">Server · services under contention</div><h1>Serving requests under contention</h1><p class="lede">A service (API → workers → database) shares the machine with computation. The questions: how many requests are served within their deadline, is a light tenant protected from a heavy one, and what does Aegis cost when there is no contention?</p></header>
 <div class="kpis">
 <a class="kpi" href="#s-server07"><span class="kv">97.7%</span><span class="kl">API requests served within 1 ms beside a batch tenant, no configuration</span><span class="ks">EEVDF + cgroups 0.02%; scx_layered, configured: 99.1%</span></a>
 <a class="kpi" href="#s-server07"><span class="kv">6.7%</span><span class="kl">requests dropped at saturation (80% + N CPU-bound tasks): the gap left</span><span class="ks">EEVDF + cgroups 65%; scx_layered 0%</span></a>
@@ -1037,7 +1041,7 @@ footer>*{max-width:80ch}
 <li><b>The gap left is saturation</b> (V4, 80% of capacity plus CPU hogs): Aegis drops 6.7% of requests, <code>scx_layered</code> none. It is the one row where knowing the tenant beats inferring it.</li>
 <li><b>Without contention</b> the three sched_ext schedulers are within 1–2% of each other and 4–6% below EEVDF: the sched_ext mechanism cost, not Aegis's policy. Written in the kernel itself, Aegis was 0.6–1.4% below EEVDF in a virtual machine (<a href="#ch-kernel">Aegis in the kernel</a>); on the real machine the <code>linux-aegis</code> kernel (aegis5, 5 rounds, December 26) is 1.4% below on this closed loop (V1, partial-mode harness, no cgroups) and serves 93.5% of the mixed-services requests within 1 ms, against 0.01% for stock EEVDF (<a href="#s-kernel-bm3">On the real machine</a>).</li></ul>
 <details class="src"><summary>Method and sources</summary><p class="fine">docs/server-07.md; 20261123T090523Z-server02 (<code>server02.sh --switch-all --layered-preempt --reps 3</code>), kernel.sysrq=1, 0 abnormal exits. <code>scx_layered</code> 1.1.4. The earlier SERVER-00 to 06 work, in partial mode, is folded at the end of this page.</p></details></section>
-<header class="chapter" id="ch-inference"><div class="eyebrow">AI inference · INF-00 to 05 · November 20, 2026</div><h2 class="ch-title">A language model while the machine computes</h2><p class="lede">An inference server (vLLM) answers requests on the GPU, but one CPU thread drives every step of the GPU. When other programs fill the CPUs, does that thread still get its turn? Measured on the RTX 2080 Ti with Qwen2.5 models, 200 requests of 512 prompt tokens and 128 generated tokens.</p></header>
+<header class="chapter" id="ch-inference"><div class="eyebrow">AI inference · November 20–22, 2026</div><h2 class="ch-title">A language model while the machine computes</h2><p class="lede">An inference server (vLLM) answers requests on the GPU, but one CPU thread drives every step of the GPU. When other programs fill the CPUs, does that thread still get its turn? Measured on the RTX 2080 Ti with Qwen2.5 models, 200 requests of 512 prompt tokens and 128 generated tokens.</p></header>
 <div class="kpis">
 <a class="kpi" href="#inference"><span class="kv">×3.5</span><span class="kl">faster first token under 96 CPU-bound tasks</span><span class="ks">TTFT p50: EEVDF 126 ms → Aegis 36 ms (idle 35)</span></a>
 <a class="kpi" href="#inference"><span class="kv">−1%</span><span class="kl">work lost by the CPU-bound tasks</span><span class="ks">the engine needs ~35% of one CPU out of 24</span></a>
@@ -1133,7 +1137,7 @@ footer>*{max-width:80ch}
 </details></section>
 </div>
 <div class="view" id="v-stacks" data-nav="Stacks" hidden>
-<header class="vhead"><div class="eyebrow">Stacks · PIPE-01 to 07 and profile research · December 24–28, work in progress</div><h1>Whole service stacks, and a profile per node</h1><p class="lede">A real service is a chain of containers: a proxy, several services, a queue, a database. Does Aegis still help when a request has to cross all of them while the machine is busy? And should every node run the same settings? These are the first measurements, after paper v1; they are not in the paper.</p></header>
+<header class="vhead"><div class="eyebrow">Stacks · service stacks in containers and per-node profiles · December 24–28, work in progress</div><h1>Whole service stacks, and a profile per node</h1><p class="lede">A real service is a chain of containers: a proxy, several services, a queue, a database. Does Aegis still help when a request has to cross all of them while the machine is busy? And should every node run the same settings? These are the first measurements, after paper v1; they are not in the paper.</p></header>
 <div class="kpis">
 <a class="kpi" href="#s-st-dec28"><span class="kv">÷93</span><span class="kl">p99 of a 9-container Kafka stack beside 36 CPU hogs, partial mode and whole machine alike</span><span class="ks">5,361 ms → 57 ms, 5 rounds in each mode, December 28; no failed request (EEVDF 3.8%)</span></a>
 <a class="kpi" href="#s-st-small"><span class="kv">13 / 13</span><span class="kl">small stacks (2 to 4 containers) with a shorter p99 under Aegis beside 36 CPU hogs</span><span class="ks">÷7 to ÷20 at 200 req/s, screen, 1 round</span></a>
@@ -1312,7 +1316,7 @@ footer>*{max-width:80ch}
 </tbody></table></div>
 <p>The allocation that wakes a thread under a run-queue lock is a kernel bug in its own right: it reproduces in a VM with a small BPF program and no Aegis, on 7.3.7 and on mainline, and a patch with its tests is ready for an upstream report. Partial mode was never affected. Sources: AEGIS-pipeline <code>docs/pipeline/PIPE-06.md</code> §6 (LOCKUP-02), <code>PIPE-07.md</code>; Journal, news 32 and 33.</p>
 </section>
-<section><h2>Robustness (Phase 18)</h2>
+<section><h2>Robustness under constant preemption</h2>
 <p>When every CPU was preempted more than once per slice, the old P10 kept putting the preempted task back on its CPU: the shared queues were no longer served and the kernel watchdog ejected Aegis. The current default sends the victim back to the shared queues if its CPU has not served the queues for 100 ms.</p>
 <div class="tablewrap"><table><thead><tr><th>Case (4 CPUs, workload that preempts continuously)</th><th>P10 before</th><th>Current Aegis</th></tr></thead><tbody>
 <tr><td>Watchdog ejections</td><td class="n l">2 / 2</td><td class="n w">0 / 2</td></tr>
@@ -2263,7 +2267,7 @@ options:
 <p><b>Remesuré le 20 novembre</b> sur le défaut actuel (20261120T221820Z-phase32-energy, 3 tours) : au repos 20,9 W sous EEVDF, 20,5 W sous Aegis ; 8 threads interactifs 33,7 contre 33,9 W, avec le p99 de réveil divisé par deux (19,8 → 10,4 µs) ; rpc léger 1 181 contre 1 247 µJ par requête (+5,6 %). Le tableau ci-dessus garde la campagne d'attribution du 18 novembre.</p>
 <details class="more"><summary>Pourquoi : placement des réveils, regroupement et phase 33</summary><p>D'où venait le surcoût ? Pas du minuteur de 250 µs, longtemps suspecté : il ne s'arme que deux fois par mesure. Il venait du placement des réveils : une tâche repartait sur son CPU précédent s'il était libre, donc sur des cœurs dispersés qu'il fallait sortir de veille par une interruption. Regrouper tous les réveils ramenait le rpc léger presque au niveau d'EEVDF, mais faisait reculer la chaîne rpc R9 de 4,5 % (oubli de R8/R9 dans la campagne de promotion, corrigé le jour même). Le défaut ne regroupe donc plus les réveils synchrones : il garde le gain sur les réveils interactifs (p99 divisé par 2), mais perd l'essentiel du gain d'énergie du rpc léger, dont les réveils sont synchrones. Au repos, il n'y a plus d'écart mesurable (EEVDF varie de 22 à 30 W d'un tour à l'autre). Piloter la fréquence par classe (<code>--cpuperf</code>, gouverneur <code>schedutil</code>) reste à mesurer : pendant la première campagne, la fréquence était fixée à 4,2 GHz dans le BIOS, donc aucune politique ne pouvait agir (20261118T081329Z-phase32-energy, non concluant). Sources : 20261117T223154Z et 20261118T063912Z-phase32-energy, promotion 20261118T065157Z-phase06 et 070726Z-phase09.</p>
 <p><b>Phase 33, rapprocher les réveils synchrones du réveilleur</b> (option <code>--sync-affine</code>, comme le <code>wake_affine</code> d'EEVDF) : à faible charge, le rpc léger tombe à 1 001 µJ par requête (Aegis actuel 1 104, EEVDF 970) et gagne 3,5 % de débit. Appliquée à toutes les charges, la règle entassait les paires client/serveur dans un seul CCX (R8 −19 %, R9 −16 %) ; même limitée aux moments où moins d'un quart des CPU sont occupés, la campagne de promotion montre de petites pertes reproductibles sous charge (compilation +1,8 %, R9 −0,75 %, pire latence de la sonde en bureau ×2). <b>Non promue</b>, elle reste une option pour une machine peu chargée qui sert de petites requêtes. Sources : 20261118T101937Z-phase32-energy, 20261118T104557Z-phase06, 110225Z-phase09, docs/phase-33.md.</p></details></section>
-<header class="chapter" id="ch-kernel"><div class="eyebrow">KERN-01 à 05 · vraie machine · 25–26 décembre 2026</div><h2 class="ch-title">Aegis dans le noyau</h2><p class="lede">La même politique écrite comme un patch de l'ordonnanceur de Linux (EEVDF), sans sched_ext, empaquetée dans le noyau linux-aegis et mesurée sur la vraie machine face au noyau stock et à BORE.</p></header>
+<header class="chapter" id="ch-kernel"><div class="eyebrow">Patch noyau · vraie machine · 25–26 décembre 2026</div><h2 class="ch-title">Aegis dans le noyau</h2><p class="lede">La même politique écrite comme un patch de l'ordonnanceur de Linux (EEVDF), sans sched_ext, empaquetée dans le noyau linux-aegis et mesurée sur la vraie machine face au noyau stock et à BORE.</p></header>
 <section id="s-kernel-bm3"><h2>Sur la vraie machine : EEVDF standard, Aegis et BORE (25–26 décembre)</h2>
 <p>La même suite sur la même machine, un noyau par démarrage : 7.3.7 standard, 7.3.7 avec le patch Aegis (<code>linux-aegis</code> : aegis3 le 25 décembre, puis aegis5, le candidat actuel, le 26 décembre) et 7.3.7 avec BORE 7.0.0, tous compilés avec la même configuration. Ryzen 9 3900X, gouverneur <code>powersave</code>, 5 tours par campagne. Chaque écart cité ci-dessous sort des plages des tours. aegis4 (25 décembre, soir) est dans le <a href="#news-26">Journal</a>.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF (noyau standard)</span><span><span class="sw" style="background:var(--s3)"></span>linux-aegis aegis3</span><span><span class="sw" style="background:var(--s2)"></span>linux-aegis aegis5</span><span><span class="sw" style="background:var(--s0)"></span>BORE 7.0.0</span></div><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-bottom:14px" id="c-kern-bm3"></div>
@@ -2335,7 +2339,7 @@ options:
 <div class="legend"><span><span class="sw" style="background:var(--s3)"></span>CFS, Debian 12</span><span><span class="sw" style="background:var(--s1)"></span>EEVDF, Debian 13</span><span><span class="sw" style="background:var(--s2)"></span>Aegis, Arch (autre noyau)</span></div>
 <div class="grid" id="c-tbcfs"></div>
 <p>Sur cette mesure, <b>EEVDF a reculé face à CFS</b> : son attente interactive p99 est 15 fois plus longue. Aegis retrouve à peu près le niveau de CFS (267 µs contre 247). Sur la sonde au milieu de paires ping-pong, le vrai CFS reste devant (5,4 µs contre environ 30 µs pour Aegis). Source : vm/results/20261118T133905Z-tb-native.</p></section>
-<section><h2>Audio et rendu sous charge (Phase 16)</h2>
+<section><h2>Audio et rendu sous charge (15 novembre)</h2>
 <p>Charge synthétique : 2 threads audio (une période de 5,3 ms, 1 ms de travail) et un rendu à 60 images/s (6 ms par image), avec 48 tâches de calcul en fond. Les rôles sont donnés par un fichier de règles (audio, rendu, tâches de fond), option <code>--roles</code>. Tri rapide, 2 tours appariés.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s2)"></span>Aegis</span></div><div class="grid" id="c-media"></div><div class="tablewrap"><table><thead><tr><th>Mesure</th><th>EEVDF</th><th>Aegis</th><th>Aegis + rôles</th><th>Meilleur</th></tr></thead><tbody>
 <tr><td>Intervalle entre images, p99</td><td class="n">38,6 ms</td><td class="n">48,9 ms</td><td class="n">21,9 ms</td><td class="w">Aegis + rôles</td></tr>
@@ -2346,7 +2350,7 @@ options:
 </details></section>
 <section id="s-res-earlier"><details class="earlier"><summary>Mesures précédentes : Phase 28, Aegis dans le noyau en VM (novembre), les premières versions de linux-aegis</summary>
 <p class="fine">Gardées pour mémoire. Elles mesurent des versions plus anciennes : la Phase 28 raconte comment l'écart client/serveur a été trouvé et réduit en novembre ; les mesures en machine virtuelle et les premières versions de linux-aegis (aegis2, aegis3) sont remplacées par la série sur la vraie machine ci-dessus (aegis5, 26 décembre).</p>
-<section id="s-p28"><h2>Phase 28 : combler les écarts</h2><p class="lede">Trouver pourquoi EEVDF gardait l'avantage, le corriger, et vérifier à armes égales en écrivant la même politique dans le noyau.</p>
+<section id="s-p28"><h2>Combler les écarts avec EEVDF (15–16 novembre)</h2><p class="lede">Trouver pourquoi EEVDF gardait l'avantage, le corriger, et vérifier à armes égales en écrivant la même politique dans le noyau.</p>
 <p>Au 15 novembre, EEVDF gardait l'avantage sur le débit client/serveur (−8 à −9 %), la chaîne rpc (−6 %), hackbench (+11 %) et l'énergie à faible charge (+23 %). Méthode : d'abord attribuer l'écart (profil <code>perf</code> de toute la machine, coût de chaque programme eBPF, scheduler sched_ext le plus mince possible), ensuite seulement coder.</p>
 <h3 style="margin:4px 0 0;font:600 1rem var(--display)">La cause de l'écart client/serveur</h3>
 <p>Le coût eBPF d'Aegis n'explique pas l'écart : un scheduler sched_ext presque vide fait le même débit. Le profil montre autre chose : sous sched_ext, le cœur qui réveille un client fait lui-même tout le travail d'activation de ce client, au lieu de le confier au cœur cible par une interruption comme sous EEVDF. Le kernel l'interdit à sched_ext tant que le scheduler ne pose pas le drapeau <code>SCX_OPS_ALLOW_QUEUED_WAKEUP</code>. Coût : +2,6 µs par requête sur les serveurs, qui tournent à 100 %. Aegis pose désormais ce drapeau par défaut (ADR 0020).</p>
@@ -2478,7 +2482,7 @@ options:
 </div>
 <div class="view" id="v-jeu" data-nav="Jeu" hidden>
 
-<header class="vhead"><div class="eyebrow">Jeu · GAMING-01 à 04</div><h1>Un jeu pendant que la machine calcule</h1><p class="lede">Un jeu a deux besoins : livrer ses images à temps (le rendu) et faire avancer sa simulation (le thread principal, qui réveille des dizaines de threads de calcul à chaque tour). Aegis a d'abord été le pire des trois schedulers mesurés, puis le meilleur sur le rendu, et depuis le 20 novembre aussi sur la simulation sous charge.</p></header>
+<header class="vhead"><div class="eyebrow">Jeu · 0 A.D., Cyberpunk 2077, Steam Deck</div><h1>Un jeu pendant que la machine calcule</h1><p class="lede">Un jeu a deux besoins : livrer ses images à temps (le rendu) et faire avancer sa simulation (le thread principal, qui réveille des dizaines de threads de calcul à chaque tour). Aegis a d'abord été le pire des trois schedulers mesurés, puis le meilleur sur le rendu, et depuis le 20 novembre aussi sur la simulation sous charge.</p></header>
 <div class="kpis">
 <a class="kpi" href="#jeu"><span class="kv">×2</span><span class="kl">images au pire moment (1 % low FPS), 48 tâches de calcul</span><span class="ks">0 A.D. : EEVDF 30 → Aegis 61</span></a>
 <a class="kpi" href="#jeu"><span class="kv">−25 %</span><span class="kl">temps de simulation sous 48 tâches de calcul</span><span class="ks">replay 2000 tours : 24,5 → 18,3 s (EEVDF 17,3 s)</span></a>
@@ -2498,7 +2502,7 @@ options:
 <li><b>Contrairement au Steam Deck</b>, Aegis par défaut ne perd pas ici : avec 24 threads, le pipeline de rendu de Cyberpunk reste dans les classes de latence. <code>--gpu-fg-gfx</code> est la configuration qui gagne sur les deux machines ; elle a reconnu les 69 threads du jeu, et le bureau aussi.</li>
 </ul>
 <details class="src"><summary>Méthode et sources</summary><p class="fine">Campagne 20261121T155620Z-cp2077, 3 manches, médianes ; deux passages seuls (un EEVDF, un Aegis) sont restés à 53–56 IPS fixes pendant 40 s, un plateau commun aux deux schedulers, très probablement côté GPU. Le pilote NVIDIA 620.73.04 a demandé un contournement de shader pour lancer le jeu. docs/gaming-cp2077.md.</p></details></section>
-<section><h2>0 A.D. : les images sous charge (GAMING-03)</h2>
+<section><h2>0 A.D. : les images sous charge</h2>
 <p>Le moteur pyrogenesis (0 A.D. 0.28), 4 IA, rendu OpenGL sur la RTX 2080 Ti dans un gamescope sans écran. <b>Rendu</b> : une partie en direct, images datées dans le jeu. Aegis livre deux fois plus d'images qu'EEVDF au pire moment sous 48 tâches, et devance <code>scx_lavd</code> partout.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s2)"></span>Aegis</span><span><span class="sw" style="background:var(--s0)"></span>scx_lavd</span></div><div class="grid" id="c-g-ad"></div><details><summary>Voir les valeurs en tableau</summary><div class="tablewrap"><table><thead><tr><th>Rendu : 1 % low FPS / images en retard</th><th>EEVDF</th><th>Aegis</th><th>scx_lavd</th></tr></thead><tbody>
 <tr><td>G1 seul</td><td class="n">72 / 4,7 %</td><td class="n">74 / 3,9 %</td><td class="n">73 / 4,3 %</td></tr>
@@ -2507,7 +2511,7 @@ options:
 <tr><td>G6 + 48 tâches de calcul</td><td class="n">30 / 24,4 %</td><td class="n w">60 / 6,8 %</td><td class="n">32 / 28,9 %</td></tr>
 </tbody></table></div></details>
 <details class="src"><summary>Méthode et sources</summary><p class="fine">3 tours, médianes, 20261119T183935Z-gaming03 ; FPS moyen sous charge : Aegis 148–150, EEVDF 123–137, lavd 111–135.</p></details><p class="note">Revérifié sur le défaut actuel le 23 novembre (20261123T073030Z-gaming03, 3 tours, Aegis seul) : 1 % low de 62 / 49 / 60 IPS en G3 / G4 / G6, comme dans ce tableau.</p></section>
-<section><h2>0 A.D. : la simulation sous charge (GAMING-04, ADR 0032)</h2>
+<section><h2>0 A.D. : la simulation sous charge</h2>
 <p><b>Simulation</b> : le replay d'une partie enregistrée, rejoué le plus vite possible (2000 tours, déterministe). C'était le point faible d'Aegis : 20 à 30 % plus lent qu'EEVDF sous charge, parce que le thread principal du jeu, classé « calcul », attendait derrière les tranches de 20 ms des autres tâches. La correction : quand une tâche qui réveille beaucoup de threads de son propre processus est en retard sur une tâche de calcul en cours, elle la préempte (comme EEVDF), et la tâche préemptée retourne dans la file ordinaire.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s0)"></span>Aegis avant l'ADR 0032</span><span><span class="sw" style="background:var(--s2)"></span>Aegis (ADR 0032)</span></div><div class="grid" id="c-g-rp"></div><details><summary>Voir les valeurs en tableau</summary><div class="tablewrap"><table data-pick="col"><thead><tr><th>Replay 2000 tours (s)</th><th data-s="1">EEVDF</th><th data-s="alt">Aegis avant</th><th data-s="1">Aegis (ADR 0032)</th></tr></thead><tbody>
 <tr><td>G3 + 24 tâches de calcul</td><td class="n">11,6</td><td class="n">13,8</td><td class="n w">9,6</td></tr>
@@ -2599,7 +2603,7 @@ options:
 <details class="src"><summary>Méthode et sources</summary><p class="fine">Retour d'urgence pendant le mode complet : watchdog sched_ext et <code>/proc/sysrq-trigger</code> (le Deck n'a pas de touche SysRq). Source : 20261120T235352Z-phase06 ; installation et réserves : docs/steam-deck.md.</p></details></section>
 <section id="s-jeu-earlier"><details class="earlier"><summary>Mesures et analyses précédentes : le jeu synthétique, le Steam Deck en mode partiel, pourquoi le jeu perdait des images</summary>
 <p class="fine">Gardées pour mémoire : le jeu synthétique qui a montré le premier écart (corrigé par l'ADR 0030), le Steam Deck en mode partiel, et l'étude de puissance en jeu qui a mené à la correction des threads de rendu ci-dessus.</p>
-<section><h2>Étape 1 : un jeu synthétique (GAMING-01/02)</h2>
+<section><h2>Un jeu synthétique (19 novembre)</h2>
 <p>Une boucle de jeu synthétique (thread principal, rendu, entrées) à 144 images/s, à côté de 24 tâches de calcul (G3), d'une compilation du noyau (G4) ou de 48 tâches (G6). Aegis était le pire : son thread principal, ni interactif ni pur calcul (« mixte »), ne pouvait jamais préempter. L'autoriser quand il est léger (<code>--preempt-mixed</code>, ADR 0030) inverse le classement.</p>
 <div class="legend"><span><span class="sw" style="background:var(--s1)"></span>EEVDF</span><span><span class="sw" style="background:var(--s0)"></span>Aegis avant l'ADR 0030</span><span><span class="sw" style="background:var(--s2)"></span>Aegis (ADR 0030)</span><span><span class="sw" style="background:var(--s3)"></span>scx_lavd</span></div><div class="grid" id="c-g-syn"></div><details><summary>Voir les valeurs en tableau</summary><div class="tablewrap"><table data-pick="col"><thead><tr><th>Situation</th><th data-s="1">EEVDF</th><th data-s="alt">Aegis avant</th><th data-s="1">Aegis (ADR 0030)</th><th data-s="1">scx_lavd</th></tr></thead><tbody>
 <tr><td>G3 : 1 % low FPS / images en retard</td><td class="n">74,5 / 9,1 %</td><td class="n l">57,4 / 16,9 %</td><td class="n w">83,2 / 0,37 %</td><td class="n">75,8 / 2,4 %</td></tr>
@@ -2655,7 +2659,7 @@ options:
 </div>
 <div class="view" id="v-serveur" data-nav="Serveur & IA" hidden>
 
-<header class="vhead"><div class="eyebrow">Serveur · SERVER-00 à 07</div><h1>Servir des requêtes sous contention</h1><p class="lede">Un service (API → workers → base de données) partage la machine avec du calcul. Les questions : combien de requêtes sont servies dans leur délai, un tenant léger est-il protégé d'un tenant lourd, et que coûte Aegis quand il n'y a pas de contention ?</p></header>
+<header class="vhead"><div class="eyebrow">Serveur · des services en concurrence</div><h1>Servir des requêtes sous contention</h1><p class="lede">Un service (API → workers → base de données) partage la machine avec du calcul. Les questions : combien de requêtes sont servies dans leur délai, un tenant léger est-il protégé d'un tenant lourd, et que coûte Aegis quand il n'y a pas de contention ?</p></header>
 <div class="kpis">
 <a class="kpi" href="#s-server07"><span class="kv">97,7 %</span><span class="kl">requêtes de l'API servies en moins de 1 ms à côté d'un locataire batch, sans configuration</span><span class="ks">EEVDF + cgroups 0,02 % ; scx_layered configuré : 99,1 %</span></a>
 <a class="kpi" href="#s-server07"><span class="kv">6,7 %</span><span class="kl">requêtes abandonnées à saturation (80 % + N tâches de calcul) : l'écart restant</span><span class="ks">EEVDF + cgroups 65 % ; scx_layered 0 %</span></a>
@@ -2677,7 +2681,7 @@ options:
 <li><b>L'écart restant est la saturation</b> (V4, 80 % de la capacité plus des tâches de calcul) : Aegis abandonne 6,7 % des requêtes, <code>scx_layered</code> aucune. C'est la seule ligne où connaître le locataire bat le deviner.</li>
 <li><b>Sans contention</b>, les trois schedulers sched_ext sont à 1–2 % les uns des autres et 4–6 % sous EEVDF : le coût du mécanisme sched_ext, pas la politique d'Aegis. Écrit dans le noyau lui-même, Aegis était à 0,6–1,4 % sous EEVDF en machine virtuelle (<a href="#ch-kernel">Aegis dans le noyau</a>) ; sur la vraie machine, le noyau <code>linux-aegis</code> (aegis5, 5 tours, 26 décembre) est 1,4 % en dessous sur cette boucle fermée (V1, sans cgroups) et sert 93,5 % des requêtes des services mixtes en moins d'1 ms, contre 0,01 % pour EEVDF standard (<a href="#s-kernel-bm3">Sur la vraie machine</a>).</li></ul>
 <details class="src"><summary>Méthode et sources</summary><p class="fine">docs/server-07.md ; 20261123T090523Z-server02 (<code>server02.sh --switch-all --layered-preempt --reps 3</code>), kernel.sysrq=1, 0 sortie anormale. <code>scx_layered</code> 1.1.4. Les travaux SERVER-00 à 06, en mode partiel, sont repliés en bas de page.</p></details></section>
-<header class="chapter" id="ch-inference"><div class="eyebrow">Inférence IA · INF-00 à 05 · 20 novembre 2026</div><h2 class="ch-title">Un modèle de langage pendant que la machine calcule</h2><p class="lede">Un serveur d'inférence (vLLM) répond aux requêtes sur le GPU, mais un thread CPU pilote chaque pas du GPU. Quand d'autres programmes remplissent les CPU, ce thread obtient-il encore son tour ? Mesuré sur la RTX 2080 Ti avec des modèles Qwen2.5, 200 requêtes de 512 tokens de prompt et 128 tokens générés.</p></header>
+<header class="chapter" id="ch-inference"><div class="eyebrow">Inférence IA · 20–22 novembre 2026</div><h2 class="ch-title">Un modèle de langage pendant que la machine calcule</h2><p class="lede">Un serveur d'inférence (vLLM) répond aux requêtes sur le GPU, mais un thread CPU pilote chaque pas du GPU. Quand d'autres programmes remplissent les CPU, ce thread obtient-il encore son tour ? Mesuré sur la RTX 2080 Ti avec des modèles Qwen2.5, 200 requêtes de 512 tokens de prompt et 128 tokens générés.</p></header>
 <div class="kpis">
 <a class="kpi" href="#inference"><span class="kv">×3,5</span><span class="kl">premier token plus rapide sous 96 tâches de calcul</span><span class="ks">TTFT p50 : EEVDF 126 ms → Aegis 36 ms (au repos 35)</span></a>
 <a class="kpi" href="#inference"><span class="kv">−1 %</span><span class="kl">de travail perdu par les tâches de calcul</span><span class="ks">le moteur a besoin d'environ 35 % d'un CPU sur 24</span></a>
@@ -2773,7 +2777,7 @@ options:
 </details></section>
 </div>
 <div class="view" id="v-stacks" data-nav="Stacks" hidden>
-<header class="vhead"><div class="eyebrow">Stacks · PIPE-01 à 07 et recherche de profils · 24–28 décembre, travail en cours</div><h1>Des stacks de services complètes, et un profil par nœud</h1><p class="lede">Un vrai service est une chaîne de conteneurs : un proxy, plusieurs services, une file de messages, une base de données. Aegis aide-t-il encore quand une requête doit tous les traverser pendant que la machine est occupée ? Et chaque nœud doit-il avoir les mêmes réglages ? Ce sont les premières mesures, faites après le papier v1 ; elles ne sont pas dans le papier.</p></header>
+<header class="vhead"><div class="eyebrow">Stacks · des stacks de services en conteneurs et un profil par nœud · 24–28 décembre, travail en cours</div><h1>Des stacks de services complètes, et un profil par nœud</h1><p class="lede">Un vrai service est une chaîne de conteneurs : un proxy, plusieurs services, une file de messages, une base de données. Aegis aide-t-il encore quand une requête doit tous les traverser pendant que la machine est occupée ? Et chaque nœud doit-il avoir les mêmes réglages ? Ce sont les premières mesures, faites après le papier v1 ; elles ne sont pas dans le papier.</p></header>
 <div class="kpis">
 <a class="kpi" href="#s-st-dec28"><span class="kv">÷93</span><span class="kl">p99 d'une stack Kafka de 9 conteneurs à côté de 36 tâches de calcul, en mode partiel comme sur toute la machine</span><span class="ks">5 361 ms → 57 ms, 5 tours dans chaque mode, 28 décembre ; aucune requête en échec (EEVDF 3,8 %)</span></a>
 <a class="kpi" href="#s-st-small"><span class="kv">13 / 13</span><span class="kl">petites stacks (2 à 4 conteneurs) avec un p99 plus court sous Aegis à côté de 36 tâches de calcul</span><span class="ks">÷7 à ÷20 à 200 req/s, criblage, 1 tour</span></a>
@@ -2952,7 +2956,7 @@ options:
 </tbody></table></div>
 <p>L'allocation qui réveille un thread sous un verrou de file est un bug du noyau à part entière : il se reproduit en VM avec un petit programme BPF, sans Aegis, sur 7.3.7 et sur mainline, et un correctif avec ses tests est prêt pour un signalement aux développeurs du noyau. Le mode partiel n'a jamais été touché. Sources : AEGIS-pipeline <code>docs/pipeline/PIPE-06.md</code> §6 (LOCKUP-02), <code>PIPE-07.md</code> ; Journal, news 32 et 33.</p>
 </section>
-<section><h2>Robustesse (Phase 18)</h2>
+<section><h2>Robustesse sous préemption constante</h2>
 <p>Quand tous les CPU sont préemptés plus d'une fois par tranche, l'ancien P10 remettait sans cesse la tâche préemptée sur son CPU : les files partagées n'étaient plus servies et le watchdog du kernel éjectait Aegis. Le défaut actuel renvoie la victime vers les files partagées si son CPU n'a pas servi les files depuis 100 ms.</p>
 <div class="tablewrap"><table><thead><tr><th>Cas (4 CPU, charge qui préempte en continu)</th><th>P10 avant</th><th>Aegis actuel</th></tr></thead><tbody>
 <tr><td>Éjections par le watchdog</td><td class="n l">2 / 2</td><td class="n w">0 / 2</td></tr>
@@ -4107,6 +4111,121 @@ options:
       el.addEventListener("mousemove", function (e) { var h = e.target.closest && e.target.closest("[data-t]"); if (h && tipEl) { tipEl.textContent = h.getAttribute("data-t"); tipEl.hidden = false; tipEl.style.left = Math.min(e.clientX + 12, innerWidth - 300) + "px"; tipEl.style.top = (e.clientY + 12) + "px"; } else if (tipEl) tipEl.hidden = true; });
       el.addEventListener("mouseleave", function () { if (tipEl) tipEl.hidden = true; });
     });
+
+    /* Glossary: the first time a code name or technical term appears in a section, it gets a dotted underline
+       and a one-sentence explanation on hover, tap or keyboard focus. Text nodes only; charts keep their labels. */
+    (function () {
+      var FR = lang === "fr";
+      function t(en, fr) { return FR ? fr : en; }
+      var STUDY = { GAMING: ["the game study", "l'étude jeu"], SERVER: ["the server study", "l'étude serveur"], INF: ["the AI inference study", "l'étude inférence IA"],
+        KERN: ["Aegis written into the kernel (the linux-aegis patch)", "Aegis écrit dans le noyau (le patch linux-aegis)"], PIPE: ["the service-stack study", "l'étude des stacks de services"],
+        FAIR: ["the fairness study", "l'étude d'équité"], DECK: ["the Steam Deck study", "l'étude Steam Deck"], LOCKUP: ["the whole-machine freeze investigation", "l'enquête sur le gel de la machine"],
+        CONFIG: ["the configuration file", "le fichier de configuration"], RECOMMEND: ["the recommend command", "la commande recommend"], CONTAINER: ["running Aegis from a container", "lancer Aegis depuis un conteneur"],
+        KYBER: ["the Kyber remote-desktop case", "le cas Kyber (bureau à distance)"], TUNE: ["eevdf-tune, Aegis's rules applied to EEVDF by a daemon", "eevdf-tune, les règles d'Aegis appliquées à EEVDF par un démon"],
+        PROFILE: ["the per-node profile study", "l'étude des profils par nœud"] };
+      var AEG = { 2: ["the first build (December 4)", "la première version (4 décembre)"], 3: ["1 ms slice for latency tasks (December 5)", "tranche de 1 ms pour les tâches de latence (5 décembre)"],
+        4: ["December 25", "25 décembre"], 5: ["the current version: light threads served first (December 26)", "la version actuelle : les threads légers passent en premier (26 décembre)"], 6: ["skipped a timer to win throughput back; not kept", "sautait un minuteur pour regagner du débit ; pas gardée"] };
+      var GL = [
+        [/\b(GAMING|SERVER|INF|KERN|PIPE|FAIR|DECK|LOCKUP|CONFIG|RECOMMEND|CONTAINER|KYBER|TUNE|PROFILE)-(\d{2})\b/, function (m) { var s = STUDY[m[1]]; return t("Internal name: work item " + m[2] + " of " + s[0] + ". Its notes are in docs/ of the repository.", "Nom interne : étape " + m[2] + " de " + s[1] + ". Ses notes sont dans docs/ du dépôt."); }],
+        [/\bADR (\d{4})\b/, function (m) { return t("Design decision " + m[1] + " (ADR, architecture decision record): one numbered choice, with its measurements, in docs/decisions/.", "Décision de conception " + m[1] + " (ADR) : un choix numéroté, avec ses mesures, dans docs/decisions/."); }],
+        [/\bPhase (\d+)\b/, function (m) { return t("Step " + m[1] + " of the project plan; its story is in the Journal.", "Étape " + m[1] + " du plan du projet ; son histoire est dans le Journal."); }],
+        [/\baegis([2-6])\b/, function (m) { var a = AEG[m[1]]; return t("Version " + m[1] + " of the linux-aegis kernel patch: " + a[0] + ".", "Version " + m[1] + " du patch noyau linux-aegis : " + a[1] + "."); }],
+        [/\blinux-aegis\b/, t("The Linux kernel package with the Aegis patch: the same policy inside Linux's own scheduler, without sched_ext.", "Le paquet noyau Linux avec le patch Aegis : la même politique dans l'ordonnanceur de Linux, sans sched_ext.")],
+        [/\b[pP]10\b/, t("Aegis's base policy, from Phase 10; the later design decisions (ADRs) were added on top.", "La politique de base d'Aegis, issue de la Phase 10 ; les décisions suivantes (ADR) s'y ajoutent.")],
+        [/\bEEVDF\b/, t("Linux's default CPU scheduler since version 6.6: it shares the CPU fairly between tasks. The reference everywhere on this site.", "L'ordonnanceur CPU par défaut de Linux depuis la version 6.6 : il partage le CPU équitablement. La référence partout sur ce site.")],
+        [/\bCFS\b/, t("Linux's default scheduler before 6.6, replaced by EEVDF.", "L'ordonnanceur par défaut de Linux avant la 6.6, remplacé par EEVDF.")],
+        [/\bBORE\b/, t("A well-known patch to EEVDF (shipped by CachyOS): tasks that run long bursts lose priority.", "Un patch connu d'EEVDF (livré par CachyOS) : les tâches qui calculent longtemps d'affilée perdent de la priorité.")],
+        [/\bsched_ext\b/, t("The Linux interface (since 6.12) that loads a CPU scheduler written in eBPF without rebooting; if it fails, Linux falls back to EEVDF.", "L'interface de Linux (depuis la 6.12) qui charge un ordonnanceur écrit en eBPF sans redémarrer ; s'il échoue, Linux revient à EEVDF.")],
+        [/\b(?:scx_)?lavd\b/, t("scx_lavd: a published sched_ext scheduler designed for games; SteamOS ships it on the Steam Deck.", "scx_lavd : un ordonnanceur sched_ext publié, conçu pour les jeux ; SteamOS le livre sur le Steam Deck.")],
+        [/\bscx_layered\b/, t("A published sched_ext scheduler configured by hand, one layer of processes at a time.", "Un ordonnanceur sched_ext publié qu'on configure à la main, une couche de processus à la fois.")],
+        [/\b(?:bpfland|flash|cosmos|p2dq|rusty|rustland)\b(?=[^a-z])/, t("A published sched_ext scheduler from the scx project, run with its default settings.", "Un ordonnanceur sched_ext publié du projet scx, lancé avec ses réglages par défaut.")],
+        [/\b0 A\.D\./, t("A free, open-source real-time strategy game (pyrogenesis engine), used because its frames and its simulation can be measured.", "Un jeu de stratégie en temps réel libre (moteur pyrogenesis), choisi parce qu'on peut mesurer ses images et sa simulation.")],
+        [/\bhackbench\b/, t("A Linux benchmark where many tasks send messages to each other: it tests switching between tasks.", "Un banc de test Linux où de nombreuses tâches s'envoient des messages : il teste le passage d'une tâche à l'autre.")],
+        [/\bvLLM\b/, t("A widely used server for AI language models (an inference engine).", "Un serveur très utilisé pour les modèles de langage (un moteur d'inférence).")],
+        [/\bllama\.cpp\b/, t("A program that runs language models, on the GPU and, when the model is too big, partly on the CPU.", "Un programme qui fait tourner des modèles de langage, sur le GPU et, quand le modèle est trop gros, en partie sur le CPU.")],
+        [/\b(?:probe|sonde)\b/, t("The probe: a test task that wakes every millisecond and records how late it gets the CPU. The main latency measure.", "La sonde : une tâche de test qui se réveille chaque milliseconde et note son retard pour obtenir le CPU. La mesure de latence principale.")],
+        [/\bhogs?\b/, t("CPU hogs: tasks that compute non-stop (stress-ng), used as background load. N = one per CPU (24 on the PC).", "Tâches de calcul qui ne s'arrêtent jamais (stress-ng), la charge de fond. N = une par CPU (24 sur le PC).")],
+        [/\bstress-ng\b/, t("A standard load generator; here it runs CPU-bound tasks.", "Un générateur de charge standard ; ici il lance des tâches de calcul.")],
+        [/\b(?:partial mode|mode partiel)\b/, t("Only the measured tasks run on Aegis; the rest of the machine stays on EEVDF. The safe default.", "Seules les tâches mesurées passent par Aegis ; le reste de la machine reste sous EEVDF. Le mode sûr par défaut.")],
+        [/\bswitch-all\b/, t("Every task of the machine runs under the tested scheduler (whole machine).", "Toutes les tâches de la machine passent par l'ordonnanceur testé (machine entière).")],
+        [/\bp99\.9\b/, t("The value that 99.9% of the measurements stay under: the worst cases, 1 in 1,000.", "La valeur sous laquelle restent 99,9 % des mesures : les pires cas, 1 sur 1 000.")],
+        [/\bp99\b/, t("The value that 99% of the measurements stay under: the slow cases, 1 in 100.", "La valeur sous laquelle restent 99 % des mesures : les cas lents, 1 sur 100.")],
+        [/\bp50\b/, t("The median: half the measurements are below, half above.", "La médiane : la moitié des mesures est en dessous, la moitié au-dessus.")],
+        [/\b1 ?% low\b/, t("The frame rate of the slowest 1% of frames: what a player feels as stutter.", "La cadence des 1 % d'images les plus lentes : ce que le joueur ressent comme des saccades.")],
+        [/\bTTFT\b/, t("Time to first token: how long until the model starts answering.", "Temps jusqu'au premier jeton : le délai avant que le modèle commence à répondre.")],
+        [/\bTPOT\b/, t("Time per output token: the speed at which the answer is written.", "Temps par jeton produit : la vitesse à laquelle la réponse s'écrit.")],
+        [/\bITL\b/, t("Inter-token latency: the gaps between two words of the answer; p99 = the longest pauses.", "Latence entre jetons : les pauses entre deux mots de la réponse ; p99 = les plus longues.")],
+        [/\bPSI\b/, t("Pressure stall information: the share of time tasks spend waiting for a CPU, from the kernel.", "Pressure stall information : la part du temps où des tâches attendent un CPU, donnée par le noyau.")],
+        [/\bRAPL\b/, t("The processor's built-in energy counter.", "Le compteur d'énergie intégré au processeur.")],
+        [/\bJain\b/, t("Jain's fairness index: 1 = every task got exactly the same share.", "Indice d'équité de Jain : 1 = chaque tâche a reçu exactement la même part.")],
+        [/\b(?:CCX|LLC)\b/, t("A group of cores that share one L3 cache; moving a task between groups costs cache.", "Un groupe de cœurs qui partagent un cache L3 ; changer de groupe coûte du cache.")],
+        [/\bIPC\b/, t("Instructions per cycle: how much work the CPU does per clock tick.", "Instructions par cycle : le travail fait par le CPU à chaque tic d'horloge.")],
+        [/\bbogo ?(?:ops|ops\/s|\/s)?\b/, t("stress-ng's work counter: a unit of computation, only comparable with itself.", "Le compteur de travail de stress-ng : une unité de calcul, comparable seulement à elle-même.")],
+        [/\bGate A\b/, t("A 30-second safety test run before every campaign: Aegis really active, only the expected tasks, clean unload.", "Un test de sûreté de 30 s avant chaque campagne : Aegis vraiment actif, seulement les tâches prévues, déchargement propre.")],
+        [/\bomniscient\b/, t("An independent measurement tool that reads the kernel's own counters, not Aegis's.", "Un outil de mesure indépendant qui lit les compteurs du noyau, pas ceux d'Aegis.")],
+        [/--gpu-fg-gfx\b/, t("Option: processes that hold a GPU and load a graphics library (Vulkan, OpenGL) get the latency class. Made for games.", "Option : les processus qui tiennent un GPU et chargent une bibliothèque graphique (Vulkan, OpenGL) passent en classe latence. Pour les jeux.")],
+        [/--gpu-fg-compute\b/, t("Option: processes that hold a GPU and load a compute library (CUDA, HIP, OpenCL) get the latency class. Made for AI inference.", "Option : les processus qui tiennent un GPU et chargent une bibliothèque de calcul (CUDA, HIP, OpenCL) passent en classe latence. Pour l'inférence IA.")],
+        [/--gpu-fg(?![-\w])/, t("Option: every process that holds a GPU gets the latency class. Unsafe when CPU-heavy programs also hold the GPU.", "Option : tout processus qui tient un GPU passe en classe latence. Risqué si des programmes de calcul tiennent aussi le GPU.")],
+        [/--server\b/, t("Option: the server profile (wakeups kept near the waker's cache for CPU-bound tasks).", "Option : le profil serveur (réveils gardés près du cache de celui qui réveille, pour les tâches de calcul).")],
+        [/--roles\b/, t("Option: a rules file that assigns roles (audio, render, background) to processes by name.", "Option : un fichier de règles qui attribue des rôles (audio, rendu, fond) aux processus par leur nom.")],
+        [/--futex-boost\b/, t("Option: protects a task while it holds a lock (standard glibc locks only).", "Option : protège une tâche pendant qu'elle tient un verrou (verrous glibc standard seulement).")],
+        [/\bG1\b/, t("Game scenario G1: the game alone.", "Scénario jeu G1 : le jeu seul.")],
+        [/\bG3\b/, t("Game scenario G3: the game beside 24 CPU-bound tasks.", "Scénario jeu G3 : le jeu à côté de 24 tâches de calcul.")],
+        [/\bG4\b/, t("Game scenario G4: the game beside a kernel compile.", "Scénario jeu G4 : le jeu à côté d'une compilation du noyau.")],
+        [/\bG6\b/, t("Game scenario G6: the game beside 48 CPU-bound tasks.", "Scénario jeu G6 : le jeu à côté de 48 tâches de calcul.")],
+        [/\bR8\b/, t("Client/server test R8: 24 clients and 4 servers over Unix sockets, 20 µs of work per request.", "Test client/serveur R8 : 24 clients et 4 serveurs sur sockets Unix, 20 µs de travail par requête.")],
+        [/\bR9\b/, t("Client/server test R9: a chain client → server → backend (rpc chain).", "Test client/serveur R9 : une chaîne client → serveur → backend (chaîne rpc).")],
+        [/\bR[1-7]\b/, t("One of the real-application tests of the suite (compile, encode, SQLite, desktop…).", "Un des tests d'applications réelles de la suite (compilation, encodage, SQLite, bureau…).")],
+        [/\bS2\b/, t("Synthetic test S2: interactive tasks beside N CPU-bound tasks.", "Test synthétique S2 : des tâches interactives à côté de N tâches de calcul.")],
+        [/\bS3\b/, t("Synthetic test S3: bursts of work beside CPU-bound tasks.", "Test synthétique S3 : des rafales de travail à côté de tâches de calcul.")],
+        [/\bS5\b/, t("Synthetic test S5: disk reads beside CPU-bound tasks.", "Test synthétique S5 : des lectures disque à côté de tâches de calcul.")],
+        [/\bS6\b/, t("Synthetic test S6: a warm-cache walk (does the task keep its cache?).", "Test synthétique S6 : un parcours de cache chaud (la tâche garde-t-elle son cache ?).")],
+        [/\bS[14]\b/, t("One of the synthetic latency tests of the suite (S1 to S6).", "Un des tests synthétiques de latence de la suite (S1 à S6).")],
+        [/\bV1\b/, t("Server test V1: client/server over Unix sockets, closed loop, no contention.", "Test serveur V1 : client/serveur sur sockets Unix, boucle fermée, sans contention.")],
+        [/\bV3\b/, t("Server test V3: the service chain at 50% of its capacity, alone.", "Test serveur V3 : la chaîne de services à 50 % de sa capacité, seule.")],
+        [/\bV4\b/, t("Server test V4: the service chain at 80% of its capacity beside CPU-bound tasks.", "Test serveur V4 : la chaîne de services à 80 % de sa capacité à côté de tâches de calcul.")],
+        [/\bV5\b/, t("Server test V5: the service chain at 50% beside 2 CPU-bound tasks per CPU.", "Test serveur V5 : la chaîne de services à 50 % à côté de 2 tâches de calcul par CPU.")],
+        [/(?<!Apple )\bM1\b/, t("Server test M1: an API tenant beside a batch tenant on the same machine.", "Test serveur M1 : un locataire API à côté d'un locataire batch sur la même machine.")],
+        [/\bM2\b/, t("Server test M2: an API tenant and a batch tenant with cgroup weights (100 against 400).", "Test serveur M2 : un locataire API et un locataire batch avec des poids cgroup (100 contre 400).")],
+        [/\bE2\b/, t("Energy test E2: energy per request of a light request/response service.", "Test énergie E2 : énergie par requête d'un petit service requête/réponse.")],
+        [/\bQ[59]\b/, t("Quick-screen test: Q5 = client/server, Q9 = service chain.", "Test du criblage rapide : Q5 = client/serveur, Q9 = chaîne de services.")]
+      ];
+      var SKIP = /^(SCRIPT|STYLE|A|BUTTON|H1|H2|SUMMARY|svg|TEXTAREA|INPUT)$/;
+      var seen = new WeakMap();
+      function scopeOf(n) { return n.parentElement.closest("article.news, .view") || document.body; }
+      function skip(n) { for (var e = n.parentElement; e && e !== app; e = e.parentElement) { if (SKIP.test(e.tagName) || e.classList.contains("glo") || e.classList.contains("eyebrow") || e.classList.contains("src") || e.namespaceURI === "http://www.w3.org/2000/svg") return true; } return false; }
+      var tw = document.createTreeWalker(app, NodeFilter.SHOW_TEXT), nodes = [], n;
+      while ((n = tw.nextNode())) if (n.nodeValue.length > 1 && !skip(n)) nodes.push(n);
+      nodes.forEach(function (node) {
+        var sc = scopeOf(node), used = seen.get(sc); if (!used) { used = {}; seen.set(sc, used); }
+        for (var guard = 0; guard < 8; guard++) {
+          var best = null, txt = node.nodeValue;
+          for (var k = 0; k < GL.length; k++) {
+            var m = GL[k][0].exec(txt); if (!m) continue;
+            var key = typeof GL[k][1] === "function" ? m[0] : String(k); if (used[key]) continue;
+            if (!best || m.index < best.m.index) best = { m: m, k: k, key: key };
+          }
+          if (!best) break;
+          used[best.key] = 1;
+          var tip = typeof GL[best.k][1] === "function" ? GL[best.k][1](best.m) : GL[best.k][1];
+          var rest = node.splitText(best.m.index), after = rest.splitText(best.m[0].length);
+          var sp = document.createElement("span"); sp.className = "glo"; sp.tabIndex = 0; sp.setAttribute("data-gl", tip); sp.setAttribute("role", "note"); sp.setAttribute("aria-label", best.m[0] + ": " + tip);
+          rest.parentNode.replaceChild(sp, rest); sp.appendChild(rest); node = after;
+        }
+      });
+      var gt = document.createElement("div"); gt.className = "tip gltip"; gt.hidden = true; document.body.appendChild(gt); var cur = null;
+      function showGl(e) { cur = e; gt.textContent = e.getAttribute("data-gl"); gt.hidden = false; var r = e.getBoundingClientRect(), w = gt.offsetWidth, h = gt.offsetHeight;
+        gt.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + "px"; gt.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + "px"; }
+      function hideGl() { cur = null; gt.hidden = true; }
+      app.addEventListener("pointerover", function (e) { var g = e.target.closest && e.target.closest(".glo"); if (g && e.pointerType === "mouse") showGl(g); });
+      app.addEventListener("pointerout", function (e) { var g = e.target.closest && e.target.closest(".glo"); if (g && e.pointerType === "mouse") hideGl(); });
+      app.addEventListener("click", function (e) { var g = e.target.closest && e.target.closest(".glo"); if (g) { if (cur === g) hideGl(); else showGl(g); } else if (cur) hideGl(); });
+      var viaPointer = false; app.addEventListener("pointerdown", function () { viaPointer = true; setTimeout(function () { viaPointer = false; }, 600); });
+      app.addEventListener("focusin", function (e) { if (!viaPointer && e.target.classList && e.target.classList.contains("glo")) showGl(e.target); });
+      app.addEventListener("focusout", function (e) { if (e.target.classList && e.target.classList.contains("glo")) hideGl(); });
+      addEventListener("scroll", function () { if (cur) hideGl(); }, { passive: true });
+      addEventListener("keydown", function (e) { if (e.key === "Escape" && cur) hideGl(); });
+    })();
 
     /* SpotlightCard + Magnet: one delegated listener each */
     var SPOT = ".kpi,.card,.step,.panel,.news-card,.pager a";
