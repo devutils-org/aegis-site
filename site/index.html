@@ -56,6 +56,8 @@ a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
 code{font:.86em var(--mono);background:var(--accent-soft);color:var(--fg);padding:1px 6px;border-radius:6px;white-space:nowrap}
+pre.code{margin:12px 0 16px;padding:14px 16px;overflow-x:auto;background:var(--bg-2);border:1px solid var(--line);border-radius:12px;font:.84rem/1.55 var(--mono);color:var(--fg)}
+pre.code code{background:none;padding:0;white-space:pre;font:inherit}
 b,strong{font-weight:600}
 p{margin:0;max-width:70ch}
 ul{margin:0;padding-left:1.15em;display:flex;flex-direction:column;gap:8px;max-width:70ch}
@@ -1474,6 +1476,7 @@ footer>*{max-width:80ch}
 <a href="#g-probleme"><b>Level 1 · 30 min</b>Why Aegis exists, what EEVDF does, what sched_ext is, and the big picture.</a>
 <a href="#ch-g-mecanismes"><b>Level 2 · 1 to 2 h</b>Every mechanism, with its thresholds, its reason to exist and its measured effect, then a summary table.</a>
 <a href="#ch-g-code"><b>Level 3 · half a day</b>The measurement method, the technologies, then the code in order, with line numbers.</a>
+<a href="#ch-g-config"><b>Configure · 10 min</b>Set Aegis up for one machine with a YAML, TOML or JSON file, check it, see what it does.</a>
 </div>
 <p>Every mechanism points to its <b>ADR</b> (Architecture Decision Record, <code>docs/decisions/</code>), the document that says why it is there and with which measurements it was accepted, and to its <b>phase</b> (<code>docs/phase-XX.md</code>), the original experiment report.</p>
 <p>Task classes keep the same label throughout. In lavender, the classes served first (latency): <span class="cls int">interactive</span> <span class="cls io">sleepy_io</span>. In slate, the batch classes: <span class="cls cpu">cpu_bound</span> <span class="cls mix">mixed</span>. Dashed: <span class="cls unk">unknown</span>.</p>
@@ -1859,6 +1862,71 @@ score = (Π rᵢ)^(1/12) = exp( mean of ln rᵢ )          EEVDF = 1</div>
 <p class="note"><b>Tip:</b> every option cites its phase in a comment. When a rule looks odd, the phase (<code>docs/phase-XX.md</code>) tells the problem that gave birth to it and the measurement that justified it.</p>
 </section>
 
+<!-- g-config:begin -->
+<header class="chapter" id="ch-g-config"><div class="eyebrow">Use</div><h2 class="ch-title">Configure</h2><p class="lede">One file that holds a machine's Aegis setup, versioned with the rest of its configuration.</p></header>
+<section id="g-config"><h2>Configuring Aegis with a file</h2>
+<p>Aegis runs with good defaults and needs no configuration. A configuration file is for when you want to set Aegis up for one machine and keep that setup with the rest of the machine's config (Git, Ansible, NixOS, cloud-init, an image build). It says which options and which process rules Aegis starts with. It adds no new scheduling behaviour: everything it sets already exists as an <code>aegis-sched start</code> option.</p>
+<h3>Five-minute start</h3><p>Write <code>/etc/aegis/aegis.yaml</code>; this one sets nothing beyond the base, so it is exactly the default Aegis:</p>
+<pre class="code"><code>apiVersion: aegis/v1
+profile: p10</code></pre>
+<p>Check it, see what it will do, then run it (root, as any <code>aegis-sched start</code>):</p>
+<pre class="code"><code>aegis-sched validate /etc/aegis/aegis.yaml
+# /etc/aegis/aegis.yaml: valid (1 source(s), 1 start option(s), 0 rule(s))
+aegis-sched plan /etc/aegis/aegis.yaml
+sudo aegis-sched start --config /etc/aegis/aegis.yaml</code></pre>
+<p><code>plan</code> prints the final configuration as JSON and the plain <code>aegis-sched start …</code> command it amounts to. Nothing is hidden: you can always run that command instead of the file.</p>
+<h3>One file, three syntaxes</h3><p>The extension picks the syntax: <code>.yaml</code>/<code>.yml</code>, <code>.toml</code> or <code>.json</code>. These three files are the same configuration:</p>
+<pre class="code"><code># aegis.yaml
+apiVersion: aegis/v1
+profile: p10
+options:
+  slice_us: 4000
+  qos: true
+rules:
+  - role: audio
+    comm: media-audio-</code></pre>
+<pre class="code"><code># aegis.toml
+apiVersion = &quot;aegis/v1&quot;
+profile = &quot;p10&quot;
+
+[options]
+slice_us = 4000
+qos = true
+
+[[rules]]
+role = &quot;audio&quot;
+comm = &quot;media-audio-&quot;</code></pre>
+<pre class="code"><code>{&quot;apiVersion&quot;: &quot;aegis/v1&quot;, &quot;profile&quot;: &quot;p10&quot;,
+ &quot;options&quot;: {&quot;slice_us&quot;: 4000, &quot;qos&quot;: true},
+ &quot;rules&quot;: [{&quot;role&quot;: &quot;audio&quot;, &quot;comm&quot;: &quot;media-audio-&quot;}]}</code></pre>
+<div style="overflow-x:auto"><table><thead><tr><th>key</th><th>required</th><th>what it is</th></tr></thead><tbody><tr><td><code>apiVersion</code></td><td>yes, in every file</td><td>always <code>aegis/v1</code></td></tr><tr><td><code>profile</code></td><td>no</td><td>the base bundle: <code>p10</code> (default) or <code>p04</code>, same as <code>--profile</code></td></tr><tr><td><code>extends</code></td><td>no</td><td>other files or built-ins to start from</td></tr><tr><td><code>options</code></td><td>no</td><td><code>start</code> options and their values</td></tr><tr><td><code>rules</code></td><td>no</td><td>which processes get which role</td></tr></tbody></table></div>
+<p>Only these five top-level keys exist; any other key is an error.</p>
+<h3>Options</h3><p>Each key is an <code>aegis-sched start</code> option with the leading <code>--</code> dropped and <code>-</code> turned into <code>_</code>: <code>--slice-us</code> becomes <code>slice_us</code>. <code>aegis-sched start --help</code> lists them all.</p><ul><li><b>A switch</b> (no value, like <code>--cgroup-weight</code>) takes <code>true</code> or <code>false</code>.</li><li><b>An option with a value</b> takes a number or a string, checked exactly as on the command line (same ranges, same allowed values).</li><li><b>A path</b> (<code>roles</code>, <code>trace</code>, <code>run_dir</code>) may be relative to the file that sets it.</li><li><b>Not allowed:</b> <code>config</code> (use <code>extends</code>), <code>dry_run</code> (an action) and <code>profile</code> (use the top-level key).</li></ul><p>A misspelt key is refused with the closest name by spelling; check that it is the option you meant:</p>
+<pre class="code"><code>aegis-sched: error: aegis.yaml: options.slice_uss: unknown option; did you mean `slice_us`?</code></pre>
+<h3>Rules</h3><p>Rules give a role to some processes, so Aegis does not have to guess. Each rule has a <code>role</code> and <b>exactly one</b> way to match. The first matching rule wins; a value cannot contain spaces or <code>#</code>.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>role</th><th>effect</th></tr></thead><tbody><tr><td><code>audio</code>, <code>render</code>, <code>fg</code></td><td>latency work: runs first when it wakes up</td></tr><tr><td><code>bg</code></td><td>background: never preempts others, always gives way</td></tr></tbody></table></div>
+<div style="overflow-x:auto"><table><thead><tr><th>match</th><th>matches</th><th>example</th></tr></thead><tbody><tr><td><code>comm</code></td><td>a thread name prefix (Linux keeps 15 bytes)</td><td><code>comm: RenderThread</code></td></tr><tr><td><code>cgroup</code></td><td>part of the process's cgroup path</td><td><code>cgroup: /batch.slice</code></td></tr><tr><td><code>pid</code></td><td>every thread of one process</td><td><code>pid: 1234</code></td></tr><tr><td><code>dev</code></td><td>processes with that device open</td><td><code>dev: /dev/nvidia</code></td></tr><tr><td><code>gfx</code></td><td>the same, and the process uses a graphics API (Vulkan, OpenGL…)</td><td><code>gfx: /dev/dri/renderD</code></td></tr><tr><td><code>cmp</code></td><td>the same, and the process uses a GPU compute runtime (CUDA, HIP…)</td><td><code>cmp: /dev/nvidia</code></td></tr></tbody></table></div>
+<p><code>start --config</code> writes the rules to <code>config.roles</code> in the run directory (<code>/run/aegis-sched</code>, or the <code>--run-dir</code> you give) and Aegis reads them from there. <code>rules</code> and <code>options.roles</code> cannot be used together: pick one list.</p>
+<h3>Start from something else: <code>extends</code></h3>
+<pre class="code"><code>apiVersion: aegis/v1
+extends: [server, ./common.yaml]
+options:
+  cgroup_weight: true</code></pre>
+<p>Entries apply in order, then the file itself, so <b>the last one wins</b>: <code>profile</code> is replaced, <code>options</code> one key at a time, and <code>rules</code> are added with the extending file's rules first, so they win too. A file in <code>extends</code> is relative to the file that lists it; a loop is an error.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>built-in</th><th>sets</th><th>when it helps</th></tr></thead><tbody><tr><td><code>p10</code></td><td><code>profile: p10</code>, today's default</td><td>general use, desktop, games</td></tr><tr><td><code>p04</code></td><td><code>profile: p04</code>, the older bundle</td><td>comparisons</td></tr><tr><td><code>server</code></td><td><code>options.server: true</code> (the <code>--server</code> bundle)</td><td>saturated servers with many cross-cache wakeups (SERVER-06); worse on a game under load</td></tr></tbody></table></div>
+<h3>Command line and file together</h3><p>Options typed on the command line win over the file. Below, the file's <code>duration</code> is ignored and the rules go to <code>/tmp/aegis/config.roles</code>. Two limits: a switch the file turns on cannot be turned off from the command line unless it has a <code>--no-…</code> form, and a value the file sets can be replaced but not reset to unset.</p>
+<pre class="code"><code>sudo aegis-sched start --config /etc/aegis/aegis.yaml --duration 600 --run-dir /tmp/aegis</code></pre>
+<h3>The commands</h3>
+<div style="overflow-x:auto"><table><thead><tr><th>command</th><th>does</th><th>root</th></tr></thead><tbody><tr><td><code>aegis-sched validate FILE</code></td><td>checks the file; exit 0 when valid, 1 with the reason</td><td>no</td></tr><tr><td><code>aegis-sched plan FILE</code></td><td>final configuration (JSON) and the equivalent <code>start</code> command</td><td>no</td></tr><tr><td><code>plan FILE --processes</code></td><td>also lists the running processes each rule would match</td><td>no (sees what your user can read)</td></tr><tr><td><code>plan FILE --roles-file PATH</code></td><td>writes the rules to PATH and uses it in the printed command</td><td>no</td></tr><tr><td><code>start --config FILE --dry-run</code></td><td>builds and checks everything against the running kernel, loads nothing</td><td>no</td></tr><tr><td><code>start --config FILE</code></td><td>starts Aegis with the file</td><td>yes</td></tr></tbody></table></div>
+<p><code>validate</code> checks the syntax, every key, every value against its option, options that contradict each other or need another one (<code>attended_host</code> without <code>switch_all</code>), the value ranges Aegis enforces at start, and every rule.</p>
+<h3>Shipped examples</h3><p>In <code>scheduler/profiles/</code>: <code>p10.yaml</code> (the default); <code>server.toml</code> (<code>extends: [server]</code>, <code>cgroup_weight</code>, <code>/batch.slice</code> in the background: a syntax example, <b>not</b> a measured profile); <code>gaming-deck.yaml</code> (the Witcher 3 render-thread rules and <code>gpu_fg_gfx</code> from the Steam Deck work, no new measurement). Only the default has been measured as a whole: a profile becomes a recommended one once it ships with its own measurement.</p>
+<h3>In a container</h3><p>The <code>aegis-loader</code> image ships the examples in <code>/etc/aegis/</code> and starts with <code>p10.yaml</code>. Mount your own file and point to it:</p>
+<pre class="code"><code>docker run --rm --privileged --pid=host -v /sys:/sys \
+  -v /run/aegis-sched:/run/aegis-sched -v /etc/aegis/aegis.yaml:/etc/aegis/mine.yaml:ro \
+  aegis-loader:dev start --config /etc/aegis/mine.yaml --run-dir /run/aegis-sched</code></pre>
+<p><b>Not there yet:</b> <code>apply</code> (reload a running Aegis from a changed file), <code>explain PID</code> (why a task has its role), a diff against the running configuration, a JSON Schema for editors, removing a rule inherited through <code>extends</code>. Full reference: <code>docs/guide/config-file.md</code>; design and tests: <code>docs/product/CONFIG-01.md</code>.</p>
+</section>
+<!-- g-config:end -->
 <section id="g-glossaire"><h2>Glossary</h2>
 <dl class="gl">
 <dt>ADR</dt><dd>Architecture Decision Record: a decision, its context and its evidence.</dd>
@@ -2969,6 +3037,7 @@ score = (Π rᵢ)^(1/12) = exp( mean of ln rᵢ )          EEVDF = 1</div>
 <a href="#g-probleme"><b>Niveau 1 · 30 min</b>Pourquoi Aegis existe, ce que fait EEVDF, ce qu'est sched_ext, et la vue d'ensemble.</a>
 <a href="#ch-g-mecanismes"><b>Niveau 2 · 1 à 2 h</b>Chaque mécanisme, avec ses seuils, sa raison d'être et son effet mesuré, puis un tableau récapitulatif.</a>
 <a href="#ch-g-code"><b>Niveau 3 · une demi-journée</b>La méthode de mesure, les technologies, puis le code dans l'ordre, avec les numéros de ligne.</a>
+<a href="#ch-g-config"><b>Configurer · 10 min</b>Régler Aegis pour une machine avec un fichier YAML, TOML ou JSON, le vérifier, voir ce qu'il fait.</a>
 </div>
 <p>Chaque mécanisme renvoie à son <b>ADR</b> (Architecture Decision Record, <code>docs/decisions/</code>), le document qui dit pourquoi il est là et avec quelles mesures il a été accepté, et à sa <b>phase</b> (<code>docs/phase-XX.md</code>), le rapport d'expérience d'origine.</p>
 <p>Les classes de tâches ont une étiquette fixe dans tout le guide. En lavande, les classes servies en priorité (latence) : <span class="cls int">interactive</span> <span class="cls io">sleepy_io</span>. En ardoise, les classes de lots : <span class="cls cpu">cpu_bound</span> <span class="cls mix">mixed</span>. En pointillé : <span class="cls unk">unknown</span>.</p>
@@ -3354,6 +3423,71 @@ score = (Π rᵢ)^(1/12) = exp( moyenne des ln rᵢ )         EEVDF = 1</div>
 <p class="note"><b>Astuce :</b> chaque option cite sa phase en commentaire. Quand une règle paraît étrange, la phase (<code>docs/phase-XX.md</code>) raconte le problème qui l'a fait naître et la mesure qui l'a justifiée.</p>
 </section>
 
+<!-- g-config:begin -->
+<header class="chapter" id="ch-g-config"><div class="eyebrow">Utiliser</div><h2 class="ch-title">Configurer</h2><p class="lede">Un fichier qui contient le réglage d'Aegis d'une machine, versionné avec le reste de sa configuration.</p></header>
+<section id="g-config"><h2>Configurer Aegis avec un fichier</h2>
+<p>Aegis tourne avec de bons réglages par défaut et n'a besoin d'aucune configuration. Le fichier de config sert quand on veut régler Aegis pour une machine et garder ce réglage avec le reste de sa configuration (Git, Ansible, NixOS, cloud-init, construction d'image). Il dit avec quelles options et quelles règles de processus Aegis démarre. Il n'ajoute aucun comportement d'ordonnancement : tout ce qu'il règle existe déjà comme option de <code>aegis-sched start</code>.</p>
+<h3>Démarrer en cinq minutes</h3><p>Écrivez <code>/etc/aegis/aegis.yaml</code> ; celui-ci ne règle rien de plus que la base, c'est donc exactement l'Aegis par défaut :</p>
+<pre class="code"><code>apiVersion: aegis/v1
+profile: p10</code></pre>
+<p>Vérifiez-le, regardez ce qu'il va faire, puis lancez-le (en root, comme tout <code>aegis-sched start</code>) :</p>
+<pre class="code"><code>aegis-sched validate /etc/aegis/aegis.yaml
+# /etc/aegis/aegis.yaml: valid (1 source(s), 1 start option(s), 0 rule(s))
+aegis-sched plan /etc/aegis/aegis.yaml
+sudo aegis-sched start --config /etc/aegis/aegis.yaml</code></pre>
+<p><code>plan</code> affiche la configuration finale en JSON et la commande <code>aegis-sched start …</code> équivalente. Rien n'est caché : on peut toujours lancer cette commande à la place du fichier.</p>
+<h3>Un fichier, trois syntaxes</h3><p>L'extension choisit la syntaxe : <code>.yaml</code>/<code>.yml</code>, <code>.toml</code> ou <code>.json</code>. Ces trois fichiers sont la même configuration :</p>
+<pre class="code"><code># aegis.yaml
+apiVersion: aegis/v1
+profile: p10
+options:
+  slice_us: 4000
+  qos: true
+rules:
+  - role: audio
+    comm: media-audio-</code></pre>
+<pre class="code"><code># aegis.toml
+apiVersion = &quot;aegis/v1&quot;
+profile = &quot;p10&quot;
+
+[options]
+slice_us = 4000
+qos = true
+
+[[rules]]
+role = &quot;audio&quot;
+comm = &quot;media-audio-&quot;</code></pre>
+<pre class="code"><code>{&quot;apiVersion&quot;: &quot;aegis/v1&quot;, &quot;profile&quot;: &quot;p10&quot;,
+ &quot;options&quot;: {&quot;slice_us&quot;: 4000, &quot;qos&quot;: true},
+ &quot;rules&quot;: [{&quot;role&quot;: &quot;audio&quot;, &quot;comm&quot;: &quot;media-audio-&quot;}]}</code></pre>
+<div style="overflow-x:auto"><table><thead><tr><th>clé</th><th>obligatoire</th><th>ce que c'est</th></tr></thead><tbody><tr><td><code>apiVersion</code></td><td>oui, dans chaque fichier</td><td>toujours <code>aegis/v1</code></td></tr><tr><td><code>profile</code></td><td>non</td><td>le jeu de base : <code>p10</code> (défaut) ou <code>p04</code>, comme <code>--profile</code></td></tr><tr><td><code>extends</code></td><td>non</td><td>d'autres fichiers ou profils intégrés dont partir</td></tr><tr><td><code>options</code></td><td>non</td><td>des options de <code>start</code> et leurs valeurs</td></tr><tr><td><code>rules</code></td><td>non</td><td>quels processus reçoivent quel rôle</td></tr></tbody></table></div>
+<p>Seules ces cinq clés de premier niveau existent ; toute autre clé est une erreur.</p>
+<h3>Les options</h3><p>Chaque clé est une option de <code>aegis-sched start</code>, sans le <code>--</code> du début et avec les <code>-</code> remplacés par des <code>_</code> : <code>--slice-us</code> devient <code>slice_us</code>. <code>aegis-sched start --help</code> les liste toutes.</p><ul><li><b>Un interrupteur</b> (sans valeur, comme <code>--cgroup-weight</code>) prend <code>true</code> ou <code>false</code>.</li><li><b>Une option avec valeur</b> prend un nombre ou un texte, vérifié exactement comme en ligne de commande (mêmes bornes, mêmes valeurs permises).</li><li><b>Un chemin</b> (<code>roles</code>, <code>trace</code>, <code>run_dir</code>) peut être relatif au fichier qui le donne.</li><li><b>Interdits :</b> <code>config</code> (utilisez <code>extends</code>), <code>dry_run</code> (une action) et <code>profile</code> (utilisez la clé de premier niveau).</li></ul><p>Une clé mal écrite est refusée, avec le nom le plus proche à l'écriture ; vérifiez que c'est bien l'option voulue :</p>
+<pre class="code"><code>aegis-sched: error: aegis.yaml: options.slice_uss: unknown option; did you mean `slice_us`?</code></pre>
+<h3>Les règles</h3><p>Les règles donnent un rôle à certains processus, pour qu'Aegis n'ait pas à deviner. Chaque règle a un <code>role</code> et <b>exactement une</b> façon de reconnaître le processus. La première règle qui correspond gagne ; une valeur ne peut contenir ni espace ni <code>#</code>.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>rôle</th><th>effet</th></tr></thead><tbody><tr><td><code>audio</code>, <code>render</code>, <code>fg</code></td><td>travail de latence : passe en premier à son réveil</td></tr><tr><td><code>bg</code></td><td>arrière-plan : ne préempte jamais les autres, cède toujours la place</td></tr></tbody></table></div>
+<div style="overflow-x:auto"><table><thead><tr><th>critère</th><th>reconnaît</th><th>exemple</th></tr></thead><tbody><tr><td><code>comm</code></td><td>un début de nom de thread (Linux en garde 15 octets)</td><td><code>comm: RenderThread</code></td></tr><tr><td><code>cgroup</code></td><td>une partie du chemin de cgroup du processus</td><td><code>cgroup: /batch.slice</code></td></tr><tr><td><code>pid</code></td><td>tous les threads d'un processus</td><td><code>pid: 1234</code></td></tr><tr><td><code>dev</code></td><td>les processus qui ont ce périphérique ouvert</td><td><code>dev: /dev/nvidia</code></td></tr><tr><td><code>gfx</code></td><td>pareil, et le processus utilise une API graphique (Vulkan, OpenGL…)</td><td><code>gfx: /dev/dri/renderD</code></td></tr><tr><td><code>cmp</code></td><td>pareil, et le processus utilise un runtime de calcul GPU (CUDA, HIP…)</td><td><code>cmp: /dev/nvidia</code></td></tr></tbody></table></div>
+<p><code>start --config</code> écrit les règles dans <code>config.roles</code>, dans le dossier de run (<code>/run/aegis-sched</code>, ou le <code>--run-dir</code> donné), et Aegis les lit là. On ne peut pas utiliser <code>rules</code> et <code>options.roles</code> ensemble : il faut choisir une seule liste.</p>
+<h3>Partir d'autre chose : <code>extends</code></h3>
+<pre class="code"><code>apiVersion: aegis/v1
+extends: [server, ./common.yaml]
+options:
+  cgroup_weight: true</code></pre>
+<p>Les entrées s'appliquent dans l'ordre, puis le fichier lui-même, donc <b>le dernier gagne</b> : <code>profile</code> est remplacé, <code>options</code> clé par clé, et les <code>rules</code> s'ajoutent avec celles du fichier qui étend en premier, donc elles gagnent aussi. Un fichier cité dans <code>extends</code> est relatif au fichier qui le cite ; une boucle est une erreur.</p>
+<div style="overflow-x:auto"><table><thead><tr><th>intégré</th><th>règle</th><th>quand il aide</th></tr></thead><tbody><tr><td><code>p10</code></td><td><code>profile: p10</code>, le défaut actuel</td><td>usage général, bureau, jeux</td></tr><tr><td><code>p04</code></td><td><code>profile: p04</code>, l'ancien jeu de réglages</td><td>comparaisons</td></tr><tr><td><code>server</code></td><td><code>options.server: true</code> (le jeu <code>--server</code>)</td><td>serveurs saturés avec beaucoup de réveils entre caches (SERVER-06) ; moins bon pour un jeu sous charge</td></tr></tbody></table></div>
+<h3>Ligne de commande et fichier ensemble</h3><p>Les options tapées en ligne de commande passent devant le fichier. Ci-dessous, la <code>duration</code> du fichier est ignorée et les règles vont dans <code>/tmp/aegis/config.roles</code>. Deux limites : un interrupteur activé par le fichier ne peut pas être coupé en ligne de commande, sauf s'il a une forme <code>--no-…</code> ; une valeur donnée par le fichier peut être remplacée, pas remise à « non définie ».</p>
+<pre class="code"><code>sudo aegis-sched start --config /etc/aegis/aegis.yaml --duration 600 --run-dir /tmp/aegis</code></pre>
+<h3>Les commandes</h3>
+<div style="overflow-x:auto"><table><thead><tr><th>commande</th><th>fait</th><th>root</th></tr></thead><tbody><tr><td><code>aegis-sched validate FILE</code></td><td>vérifie le fichier ; sort avec 0 s'il est valide, 1 avec la raison sinon</td><td>non</td></tr><tr><td><code>aegis-sched plan FILE</code></td><td>configuration finale (JSON) et commande <code>start</code> équivalente</td><td>non</td></tr><tr><td><code>plan FILE --processes</code></td><td>liste aussi les processus en cours que chaque règle toucherait</td><td>non (voit ce que votre utilisateur peut lire)</td></tr><tr><td><code>plan FILE --roles-file PATH</code></td><td>écrit les règles dans PATH et l'utilise dans la commande affichée</td><td>non</td></tr><tr><td><code>start --config FILE --dry-run</code></td><td>prépare et vérifie tout sur le noyau en cours, ne charge rien</td><td>non</td></tr><tr><td><code>start --config FILE</code></td><td>démarre Aegis avec le fichier</td><td>oui</td></tr></tbody></table></div>
+<p><code>validate</code> vérifie la syntaxe, chaque clé, chaque valeur contre son option, les options qui se contredisent ou qui en demandent une autre (<code>attended_host</code> sans <code>switch_all</code>), les bornes qu'Aegis impose au démarrage, et chaque règle.</p>
+<h3>Exemples fournis</h3><p>Dans <code>scheduler/profiles/</code> : <code>p10.yaml</code> (le défaut) ; <code>server.toml</code> (<code>extends: [server]</code>, <code>cgroup_weight</code>, <code>/batch.slice</code> en arrière-plan : un exemple de syntaxe, <b>pas</b> un profil mesuré) ; <code>gaming-deck.yaml</code> (les règles des threads de rendu de The Witcher 3 et <code>gpu_fg_gfx</code> issus du travail sur le Steam Deck, sans nouvelle mesure). Seul le défaut a été mesuré dans son ensemble : un profil devient recommandé quand il arrive avec sa propre mesure.</p>
+<h3>Dans un conteneur</h3><p>L'image <code>aegis-loader</code> contient les exemples dans <code>/etc/aegis/</code> et démarre avec <code>p10.yaml</code>. Montez votre propre fichier et pointez dessus :</p>
+<pre class="code"><code>docker run --rm --privileged --pid=host -v /sys:/sys \
+  -v /run/aegis-sched:/run/aegis-sched -v /etc/aegis/aegis.yaml:/etc/aegis/mine.yaml:ro \
+  aegis-loader:dev start --config /etc/aegis/mine.yaml --run-dir /run/aegis-sched</code></pre>
+<p><b>Pas encore là :</b> <code>apply</code> (recharger un Aegis en cours depuis un fichier modifié), <code>explain PID</code> (pourquoi une tâche a son rôle), une comparaison avec la configuration en cours, un JSON Schema pour les éditeurs, retirer une règle héritée par <code>extends</code>. Référence complète : <code>docs/guide/config-file.md</code> ; design et tests : <code>docs/product/CONFIG-01.md</code>.</p>
+</section>
+<!-- g-config:end -->
 <section id="g-glossaire"><h2>Glossaire</h2>
 <dl class="gl">
 <dt>ADR</dt><dd>Architecture Decision Record : une décision, son contexte et ses preuves.</dd>
